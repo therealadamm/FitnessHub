@@ -6,7 +6,7 @@ This is the web prototype (`index.html`, a single self-contained page). Once the
 
 ## Open it
 
-Live at https://therealadamm.github.io/FitnessHub/. The "Ask Claude" food estimate only works inside the Claude artifact version.
+Live at https://therealadamm.github.io/FitnessHub/. Food estimates run on Claude inside the Claude artifact. Everywhere else they use your own Gemini API key, pasted in the app and kept in local storage under `fitnesshub-gemini-key`. Never put the key in this repo.
 
 ## Data
 
