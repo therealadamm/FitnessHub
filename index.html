@@ -297,12 +297,13 @@ function total(){return mealsK()+extra()+aiK()}
 let cl=null,aiText='',aiImg=null,aiUrl='',aiBusy=false,aiRes=null,aiErr='';
 // Outside Claude the estimate runs on the owner's own Gemini key. It stays on this device: never in S, backups or the repo
 const GKEY='fitnesshub-gemini-key',GAPI='https://generativelanguage.googleapis.com/v1beta/';
-const GMODELS=['gemini-3.8-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-flash-latest'];
+// Fast models first: the full Flash model reasons before answering and feels slow for a calorie lookup
+const GMODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.8-flash'];
 const inClaude=!!window.claude;
 let gkey='',keyDraft='',keyMsg='',keyBusy=false;try{gkey=localStorage.getItem(GKEY)||''}catch(e){}
 const fail=code=>Object.assign(new Error(code),{code});
 async function shrink(file){
- const im=await createImageBitmap(file).catch(()=>{throw fail('bad_photo')}),k=Math.min(1,1024/Math.max(im.width,im.height)),c=document.createElement('canvas');
+ const im=await createImageBitmap(file).catch(()=>{throw fail('bad_photo')}),k=Math.min(1,768/Math.max(im.width,im.height)),c=document.createElement('canvas');
  c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
  return c.toDataURL('image/jpeg',.82).split(',')[1];
 }
@@ -311,7 +312,7 @@ async function gemini(prompt,img){
  const body=JSON.stringify({contents:[{role:'user',parts}],generationConfig:{response_mime_type:'application/json'}});
  let last='failed';
  for(const m of GMODELS){
-  let r;try{r=await fetch(`${GAPI}models/${m}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':gkey},body,signal:AbortSignal.timeout(45000)})}catch(e){throw fail(navigator.onLine===false?'offline':'network')}
+  let r;try{r=await fetch(`${GAPI}models/${m}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':gkey},body,signal:AbortSignal.timeout(15000)})}catch(e){if(e?.name==='TimeoutError'){last='slow';continue}throw fail(navigator.onLine===false?'offline':'network')}
   if(r.ok){
    const j=await r.json(),t=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
    try{return JSON.parse(t.replace(/^```(?:json)?\s*|\s*```$/g,''))}catch(e){last='failed';continue}
@@ -332,11 +333,12 @@ async function saveKey(){
  if(ok){gkey=k;keyDraft='';try{localStorage.setItem(GKEY,k)}catch(e){}aiErr='';if(sheetKind==='key')closeSheet();render();toast('Ask AI is ready')}
  else if(sheetKind==='key')renderSheet();
 }
-const AIERR={rate_limited:'Claude is busy right now. Try again in a minute.',not_granted:'Claude access was not allowed for this page.',limit:'You have used up the free Gemini limit for now. Try again later, or add the food by hand.',bad_key:'Google rejected your key. Tap Key below and paste it again.',offline:'You are offline. Connect and try again.',network:'Could not reach Google. Check your internet and try again.',busy:'Gemini is busy right now. Try again in a minute.',bad_photo:'That photo could not be read. Try another one.'};
+const AIERR={slow:'Gemini is taking too long right now. Try again, or add the food by hand.',rate_limited:'Claude is busy right now. Try again in a minute.',not_granted:'Claude access was not allowed for this page.',limit:'You have used up the free Gemini limit for now. Try again later, or add the food by hand.',bad_key:'Google rejected your key. Tap Key below and paste it again.',offline:'You are offline. Connect and try again.',network:'Could not reach Google. Check your internet and try again.',busy:'Gemini is busy right now. Try again in a minute.',bad_photo:'That photo could not be read. Try another one.'};
 async function ask(){
  if(!(cl||gkey)||aiBusy)return;
  const txt=aiText.trim();if(!txt&&!aiImg){toast('Type what you ate or add a photo');return}
  aiBusy=true;aiErr='';aiRes=null;render();
+ const t0=Date.now(),tick=setInterval(()=>{const b=$('[data-act=ask]');if(b&&aiBusy)b.textContent=`${Math.round((Date.now()-t0)/1000)}s…`},1000);
  const tg=target(),left=Math.max(0,tg-total());
  const prompt=`You estimate calories for a Malaysian man who is trying to gain weight healthily. His food is usually Malaysian: mamak, nasi campur, fast food, Mynews or 7-Eleven items. Today he still needs about ${left} kcal to reach ${tg} kcal.
 His message: """${txt||'(no text, see the photo)'}"""
@@ -349,7 +351,7 @@ Use typical Malaysian portions, round kcal to the nearest 10 and protein to whol
   else r=await gemini(prompt,aiImg);
   aiRes={items:(Array.isArray(r?.items)?r.items:[]).slice(0,8).map(x=>({name:String(x?.name||'Food').slice(0,60),kcal:Math.max(0,Math.round(+x?.kcal||0)),p:Math.max(0,Math.round(+x?.protein||0))})),answer:String(r?.answer||'').slice(0,400)};
  }catch(e){aiErr=AIERR[e?.code]||'Couldn\'t estimate that. Try describing it a bit differently.'}
- aiBusy=false;render();
+ clearInterval(tick);aiBusy=false;render();
 }
 function aiCard(){
  if(!cl&&inClaude)return '';
