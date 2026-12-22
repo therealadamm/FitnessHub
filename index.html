@@ -94,6 +94,7 @@ nav button[aria-current=page]{color:var(--acc);background:rgba(255,255,255,.09);
 .chk{width:40px;height:40px;border-radius:20px;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--mute);margin-left:4px;transition:background-color .15s,color .15s}
 .chk[aria-pressed=true]{background:linear-gradient(180deg,#2db06b,#167744);color:#fff;box-shadow:none}
 .set.ok .reps{color:var(--ink2)}
+.kgrow{margin-top:12px;font-size:15px;color:var(--ink2)}.kgrow .reps{min-width:64px;color:var(--ink)}
 .exhead{display:flex;align-items:center;gap:14px;width:100%;text-align:left}
 .exhead h2{margin-bottom:2px}.exhead .mute{display:block}.how{display:inline-block;margin-top:4px;color:var(--acc);font-size:14px;font-weight:500}
 .tfig{width:64px;height:64px;flex:none;border-radius:16px;background:rgba(255,255,255,.06);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 0 0 1px var(--line);padding:6px}
@@ -498,7 +499,8 @@ function vTrain(){
  for(const id of L.ex){
   const e=EX.find(x=>x.id===id),st=S.ex[id],sets=s.sets[id],ready=st.last.length>0&&st.last.every(r=>r>=12);
   h+=`<div class="card ex"><button class="exhead" data-act="howto" data-ex="${id}" aria-label="How to do ${e.name}"><svg class="tfig" viewBox="0 0 200 190" aria-hidden="true">${fig(id,1,true)}</svg><span class="sp"><h2>${e.name}</h2><span class="mute num">${e.m} · ${st.kg} kg each · ${st.last.length?'last '+st.last.join(', '):'first time'}</span><span class="how">How to do it</span></span></button>
-  ${ready?`<div class="hint">You hit 12 on every set. Try ${st.kg+1} kg today.</div>`:''}
+  <div class="row kgrow"><span class="sp">Weight per dumbbell</span><button class="step" data-act="kgdec" data-ex="${id}" aria-label="Lighter ${e.name}">${ic('minus')}</button><span class="reps num">${st.kg} kg</span><button class="step" data-act="kginc" data-ex="${id}" aria-label="Heavier ${e.name}">${ic('plus')}</button></div>
+  ${ready?`<div class="hint">You hit 12 on every set. Try ${st.kg+1} kg today.</div>`:st.last.length&&Math.max(...st.last)<8&&st.kg>2?`<div class="hint">Under 8 reps last time. Try ${Math.max(1,st.kg-2)} kg today.</div>`:''}
   <div style="margin-top:8px">${sets.map((x,i)=>{const beat=st.last.length&&x.r>(st.last[i]??st.last[0]);return `<div class="set ${x.done?'ok':''}">
    <span class="mute">Set ${i+1}</span><span></span>
    <button class="step" data-act="dec" data-ex="${id}" data-i="${i}" aria-label="Fewer reps">${ic('minus')}</button>
@@ -676,6 +678,10 @@ document.addEventListener('click',e=>{
   case 'close':closeSheet();return;
   case 'saveW':saveW();break;
   case 'showc':S.showCardio=TK;break;
+  case 'kgdec':case 'kginc':{const st=S.ex[ex],k=Math.max(1,Math.min(30,st.kg+(a==='kginc'?1:-1)));if(k===st.kg)break;
+   // Reps only compare at the same weight, so remember the last reps for each one
+   st.by=st.by||{};st.by[st.kg]=st.last;st.kg=k;st.last=st.by[k]||[];
+   sess().sets[ex].forEach((x,j)=>{if(!x.done){const l=st.last[j]??st.last[0];x.r=l==null?8:Math.max(l,Math.min(12,l+1))}});break}
   case 'howto':howId=ex;openSheet('howto');animate(ex);return;
   case 'newfood':nf={name:'',kcal:'',m:b.dataset.m||mealNow()};openSheet('food');return;
   case 'aisave':{const x=aiRes.items[i];nf={name:x.name,kcal:String(x.kcal),m:mealNow()};openSheet('food');return}
