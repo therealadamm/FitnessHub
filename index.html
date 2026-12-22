@@ -6,7 +6,7 @@
 <title>FitnessHub</title>
 <meta name="claude:search" content="FitnessHub is a clickable phone-app prototype of a personal trainer for healthy weight gain. You check in on tonight's energy, follow a short dumbbell session that tracks reps against last time, tick food add-ons, and log weight on a rising chart toward a target. A light, quiet interface with a green growth accent and a bottom tab bar, like a fitness or habit tracker app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* Dark by design: the owner asked for green on dark with an Apple glass look */
 :root{color-scheme:dark;--bg:#050c08;--card:rgba(255,255,255,.055);--ink:#eef3ef;--ink2:#a9b4ad;--mute:#88938c;--line:rgba(255,255,255,.1);--fill:rgba(255,255,255,.08);--acc:#4fd28f;--acc-ink:#04180c;--acc-soft:rgba(79,210,143,.15);--glass:blur(24px) saturate(170%);--hi:inset 0 1px 0 rgba(255,255,255,.12)}
@@ -312,6 +312,8 @@ const GKEY='fitnesshub-gemini-key',GAPI='https://generativelanguage.googleapis.c
 // Fast models first: the full Flash model reasons before answering and feels slow for a calorie lookup
 const GMODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.8-flash'];
 const inClaude=!!window.claude;
+// Set only inside the Android app
+const native=window.Capacitor?.isNativePlatform?.()?window.Capacitor.Plugins:null;
 let gkey='',keyDraft='',keyMsg='',keyBusy=false;try{gkey=localStorage.getItem(GKEY)||''}catch(e){}
 const fail=code=>Object.assign(new Error(code),{code});
 async function shrink(file){
@@ -371,9 +373,9 @@ function aiCard(){
  const f=food(),logged=f.ai||[];
  return `<div class="card"><div class="row"><h2 class="sp">${cl?'Ask Claude':'Ask AI'}</h2>${cl?'':'<button class="btn q sm" data-act="key">Key</button>'}</div><p class="sub">Type what you ate, or snap the food or its label. You can ask things like "will this Milo carton help today?"</p>
  <textarea id="aiText" rows="2" placeholder="e.g. nasi lemak with fried chicken and teh tarik" aria-label="What did you eat">${esc(aiText)}</textarea>
- <div class="row" style="margin-top:8px"><label class="btn q pbtn">${ic('camera')}${aiImg?'Change':'Photo'}<input type="file" accept="image/*" id="aiPhoto"></label>
+ <div class="row" style="margin-top:8px">${native?`<label class="btn q pbtn">${ic('camera')}Camera<input type="file" accept="image/*" capture="environment" data-food></label>`:''}<label class="btn q pbtn">${native?'Gallery':ic('camera')+(aiImg?'Change':'Photo')}<input type="file" accept="image/*" data-food></label>
  ${aiUrl?`<img class="thumb" src="${aiUrl}" alt="Food photo"><button class="step" data-act="noimg" aria-label="Remove photo">${ic('minus')}</button>`:''}
- <span class="sp"></span><button class="btn" data-act="ask" ${aiBusy?'disabled':''}>${aiBusy?'Thinking…':'Estimate'}</button></div>
+ ${native?'</div><div class="row" style="margin-top:8px">':'<span class="sp"></span>'}<button class="btn${native?' w':''}" data-act="ask" ${aiBusy?'disabled':''}>${aiBusy?'Thinking…':'Estimate'}</button></div>
  ${aiErr?`<p class="sub" role="alert">${esc(aiErr)}</p>`:''}
  ${aiRes?`<div class="ai">${aiRes.answer?`<p style="margin:0 0 8px">${esc(aiRes.answer)}</p>`:''}
   ${aiRes.items.map((x,i)=>`<div class="row li"><span class="sp">${esc(x.name)}<span class="mute num"> · ${x.kcal} kcal · ${x.p} g</span></span><button class="btn q sm" data-act="aisave" data-i="${i}">Save as usual</button></div>`).join('')}
@@ -594,7 +596,7 @@ function renderSheet(){
   ${keyMsg?`<p class="sub" role="alert" style="color:#ff9d8a">${esc(keyMsg)}</p>`:''}
   <button class="btn w" data-act="keysave" style="margin-top:12px" ${keyBusy?'disabled':''}>${keyBusy?'Checking…':'Save key'}</button>
   ${gkey?'<button class="btn q w" data-act="keydel" style="margin-top:8px">Remove key from this device</button>':''}
-  <p class="mute" style="margin:12px 0 0">The key stays on this device and is left out of backups. Food text and photos go to Google, which can use free-tier content to improve its products.</p>`;return}
+  <p class="mute" style="margin:12px 0 0">The key is saved on this device and left out of backup files. Food text and photos go to Google, which can use free-tier content to improve its products.</p>`;return}
  if(sheetKind==='food'){
   b.innerHTML=`<div class="row"><h2 class="sp">Add a usual food</h2><button class="btn q sm" data-act="close">Cancel</button></div><p class="sub">It becomes a one-tap option for that meal from now on.</p>
   <div class="flabel">Name</div><input class="field" id="fName" value="${esc(nf.name)}" placeholder="e.g. Pizza, 2 slices" maxlength="40">
@@ -613,7 +615,7 @@ function renderSheet(){
   <div class="row" style="padding:12px 0;border-top:1px solid var(--line)"><div class="sp"><b style="font-weight:500">Ramadan mode</b><div class="mute">Hold weight, shorter sessions after tarawih</div></div><button class="sw" role="switch" aria-checked="${st.ramadan}" data-act="ramadan" aria-label="Ramadan mode"></button></div>
   <div class="row" style="padding:12px 0;border-top:1px solid var(--line)"><div class="sp"><b style="font-weight:500">Target weight</b><div class="mute">Healthy BMI for your height</div></div><span class="num">${st.target} kg</span></div>
   <div class="row" style="padding:12px 0;border-top:1px solid var(--line)"><div class="sp"><b style="font-weight:500">Daily calories</b><div class="mute">Plus 300 on cardio days. Goes up if your weight stalls.</div></div><span class="num">2,400</span></div>
-  <div style="padding:16px 0 0;border-top:1px solid var(--line)"><b style="font-weight:500">Backup</b><div class="mute">Your history lives on this device only. Save a backup to move it to the Android app or another phone.</div>
+  <div style="padding:16px 0 0;border-top:1px solid var(--line)"><b style="font-weight:500">Backup</b><div class="mute">Your history lives on this device only. Save a backup now and then, and to move to another phone.</div>
   <div class="opts" style="margin-top:12px">${window.claude?'':'<button data-act="bfile">Save backup file</button>'}<button data-act="bcopy">Copy backup</button><label class="btn q pbtn">Restore from file<input type="file" accept=".json,application/json,text/plain" id="bfile"></label></div>
   <textarea id="bpaste" rows="2" placeholder="Or paste a copied backup here" aria-label="Paste a backup"></textarea><button class="btn q w" data-act="brestore" style="margin-top:8px">Restore pasted backup</button></div>`;
  }
@@ -671,7 +673,10 @@ document.addEventListener('click',e=>{
    if(k<0){mine.push(d);const j=other.indexOf(d);if(j>=0)other.splice(j,1)}else mine.splice(k,1);renderSheet();break}
   case 'ramadan':S.settings.ramadan=!S.settings.ramadan;renderSheet();break;
   case 'hist':histAll=!histAll;break;
-  case 'bfile':{const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([backupText()],{type:'application/json'}));l.download=`FitnessHub backup ${TK}.json`;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),5000);toast('Backup file saved');return}
+  case 'bfile':{
+   if(native){const path=`FitnessHub backup ${TK}.json`;
+    native.Filesystem.writeFile({path,data:backupText(),directory:'CACHE',encoding:'utf8'}).then(r=>native.Share.share({title:path,files:[r.uri]})).catch(e=>{if(!/cancel/i.test(e?.message||''))toast('Could not save. Use Copy backup')});return}
+   const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([backupText()],{type:'application/json'}));l.download=`FitnessHub backup ${TK}.json`;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),5000);toast('Backup file saved');return}
   case 'bcopy':(navigator.clipboard?navigator.clipboard.writeText(backupText()):Promise.reject()).then(()=>toast('Backup copied')).catch(()=>{const t=$('#bpaste');t.value=backupText();t.select();toast('Copy the text in the box')});return;
   case 'brestore':restore($('#bpaste').value);return;
   case 'skip':stopRest();return;
@@ -702,11 +707,14 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{const id=e.target.id;if(id==='aiText')aiText=e.target.value;if(id==='gk')keyDraft=e.target.value;if(nf&&id==='fName')nf.name=e.target.value;if(nf&&id==='fKcal')nf.kcal=e.target.value});
 document.addEventListener('change',e=>{
  if(e.target.id==='bfile'&&e.target.files[0]){e.target.files[0].text().then(restore);e.target.value='';return}
- if(e.target.id==='aiPhoto'&&e.target.files[0]){aiImg=e.target.files[0];if(aiUrl)URL.revokeObjectURL(aiUrl);aiUrl=URL.createObjectURL(aiImg);render();return}
+ if('food' in e.target.dataset&&e.target.files[0]){aiImg=e.target.files[0];if(aiUrl)URL.revokeObjectURL(aiUrl);aiUrl=URL.createObjectURL(aiImg);render();return}
  const p=e.target.dataset?.photo;if(!p||!e.target.files[0])return;
  const r=new FileReader();r.onload=()=>{S.photos[p]=r.result;render()};r.readAsDataURL(e.target.files[0]);
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetKind)closeSheet();if(e.key==='Enter'&&e.target.id==='wkg'){roll();saveW();save();render()}});
+native?.App?.addListener('backButton',()=>{
+ if(sheetKind)closeSheet();else if(S.tab!=='today'){S.tab='today';editF=false;scrollTo(0,0);save();render()}else native.App.minimizeApp();
+});
 const wake=()=>{if(S&&!document.hidden&&roll()){save();render()}};
 document.addEventListener('visibilitychange',wake);addEventListener('focus',wake);addEventListener('pageshow',wake);setInterval(wake,60000);
 

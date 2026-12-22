@@ -1,1 +1,6 @@
 FitnessHub backup*.json
+node_modules/
+www/
+android/
+*.jks
+*.apk
