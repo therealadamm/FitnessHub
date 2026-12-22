@@ -109,6 +109,7 @@ nav button[aria-current=page]{color:var(--acc);background:rgba(255,255,255,.09);
 .opts button{display:inline-flex;align-items:center;gap:6px}.opts .k{color:var(--mute);font-size:14px}
 .opts button[aria-pressed=true]{background:linear-gradient(180deg,#2db06b,#167744);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
 .opts button[aria-pressed=true] .k{color:rgba(255,255,255,.8)}.opts svg.i{width:16px;height:16px;stroke-width:2.2}
+.opts .del{color:#ffb3a5;box-shadow:inset 0 0 0 1px rgba(255,120,100,.4)}.flabel.row{align-items:baseline}
 .opts .addf{color:var(--acc);box-shadow:inset 0 0 0 1px rgba(79,210,143,.35)}
 .tile[aria-pressed=true]{background:linear-gradient(180deg,#2db06b,#167744);box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}.tile[aria-pressed=true] .mute{color:rgba(255,255,255,.8)}
 .hero{padding:24px 20px}.huge{font-size:52px;font-weight:600;line-height:1;letter-spacing:-.03em;margin:8px 0 6px}.huge span{font-size:20px;font-weight:500;color:var(--ink2);letter-spacing:0}
@@ -174,6 +175,7 @@ const IC={
  train:'<path d="M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12"/>',
  food:'<path d="M7 3v7a2 2 0 0 0 4 0V3M9 12v9M17 3c-2.5 2-2.5 7 0 9v9"/>',
  progress:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+ x:'<path d="M7 7l10 10M17 7L7 17"/>',
  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
  plus:'<path d="M12 5v14M5 12h14"/>',
@@ -214,12 +216,18 @@ const LEN={low:{label:'Tired',min:5,ex:['squat','press','row'],sets:1},mid:{labe
 const MEALS=[['b','Breakfast'],['l','Lunch'],['d','Dinner']];
 
 function fresh(){
- return {v:3,day:TK,tab:'today',energy:null,session:null,done:{},log:{},cardio:{},forceLift:null,weights:[],food:{},addon:'roti',
+ return {v:4,hidden:[],day:TK,tab:'today',energy:null,session:null,done:{},log:{},cardio:{},forceLift:null,weights:[],food:{},addon:'roti',
   settings:{lift:[0,2,4],cardio:[5,6],ramadan:false,target:49.5},
   ex:{squat:{kg:9,last:[]},press:{kg:9,last:[]},row:{kg:9,last:[]},ohp:{kg:7,last:[]},rdl:{kg:9,last:[]},curl:{kg:6,last:[]}},photos:{}};
 }
 // Versions 1 and 2 shipped with made-up history and pre-picked meals. Strip those, keep what was really logged.
+// Version 4: a meal holds a list of foods instead of one
 function migrate(o){
+ const n=migrate3(o);n.v=4;
+ for(const f of Object.values(n.food))for(const m in f.meals)if(!Array.isArray(f.meals[m]))f.meals[m]=[f.meals[m]];
+ return n;
+}
+function migrate3(o){
  if(o.v>=3)return {...fresh(),...o};
  const OLD={b:'oats',l:'berlauk',d:'moms'},noise=[0,.2,-.1,.1,.3,0,-.2,.1,.2,0,.3,.1,-.1,.2,.4,.1,0,.3,.2,.1,.4];
  const n={...fresh(),...o,v:3,log:{}},w=o.weights||[];
@@ -261,7 +269,7 @@ function roll(){
  return true;
 }
 function dayTotal(k){const f=S.food[k];if(!f)return 0;if(k!==TK&&f.t!=null)return f.t;
- return MEALS.reduce((a,[m])=>a+((menuOf(m).find(x=>x[0]===f.meals[m])||[0,0,0])[2]),0)+f.addons.reduce((a,id)=>a+(ADD.find(x=>x.id===id)?.kcal||0),0)+(f.ai||[]).reduce((a,x)=>a+x.kcal,0)}
+ return MEALS.reduce((a,[m])=>a+foodK(m,f.meals[m]),0)+f.addons.reduce((a,id)=>a+(ADD.find(x=>x.id===id)?.kcal||0),0)+(f.ai||[]).reduce((a,x)=>a+x.kcal,0)}
 function weekSets(){const o={Legs:0,Chest:0,Back:0,Shoulders:0,Arms:0},a=key(sow());for(const k in S.log)if(k>=a&&k<=TK)for(const m in S.log[k].m)o[m]=(o[m]||0)+S.log[k].m[m];return o}
 let histAll=false;
 function foodHistory(){
@@ -277,7 +285,7 @@ function restore(txt){
  if(o?.app!=='FitnessHub'||!Array.isArray(o.data?.weights)||typeof o.data.food!=='object'||!o.data.settings||!o.data.ex){toast('That is not a FitnessHub backup');return}
  const n=migrate(o.data),W={};[...S.weights,...n.weights].forEach(x=>W[x.d]=x);
  const custom={};for(const m of ['b','l','d']){const c={};[...(S.custom?.[m]||[]),...(n.custom?.[m]||[])].forEach(x=>c[x[0]]=x);custom[m]=Object.values(c)}
- S={...S,settings:n.settings,ex:n.ex,addon:n.addon,custom,weights:Object.values(W).sort((a,b)=>a.d<b.d?-1:1)};
+ S={...S,hidden:[...new Set([...S.hidden,...n.hidden])],settings:n.settings,ex:n.ex,addon:n.addon,custom,weights:Object.values(W).sort((a,b)=>a.d<b.d?-1:1)};
  for(const p of ['food','done','log','cardio'])S[p]={...S[p],...n[p]};
  save();closeSheet();render();toast('Backup restored');
 }
@@ -289,7 +297,10 @@ const active=k=>{const c=S.cardio[k];return !!c&&c.type!=='rest'};
 function target(){return 2400+(active(TK)?300:0)}
 function extra(){return food().addons.reduce((a,id)=>a+(ADD.find(x=>x.id===id)?.kcal||0),0)}
 function menuOf(k){const c=(S.custom?.[k]||[]);return MENU[k].slice(0,-1).concat(c,[MENU[k][MENU[k].length-1]])}
-function mealsK(){const m=food().meals;return MEALS.reduce((a,[k])=>a+((menuOf(k).find(x=>x[0]===m[k])||[0,0,0])[2]),0)}
+const hid=k=>S.hidden.includes(k);
+const foodK=(m,ids)=>(ids||[]).reduce((a,id)=>a+((menuOf(m).find(x=>x[0]===id)||[0,0,0])[2]),0);
+function mealsK(){const m=food().meals;return MEALS.reduce((a,[k])=>a+foodK(k,m[k]),0)}
+let editF=false;
 let nf=null,howId=null;
 const mealNow=()=>{const h=new Date().getHours();return h<11?'b':h<16?'l':'d'};
 function aiK(){return (food().ai||[]).reduce((a,x)=>a+x.kcal,0)}
@@ -443,7 +454,7 @@ function vToday(){
  const dow=today.getDay(),st=S.settings,lift=isLift(today),cardioDay=st.cardio.includes(dow);
  const f=food(),t=total(),tg=target(),gap=tg-t;
  const a=avgs(),cur=a[a.length-1],toGo=Math.max(0,st.target-cur);
- const quick=[S.addon,...['roti','maggi','sandwich','peanuts','milo'].filter(x=>x!==S.addon)].slice(0,4).map(id=>ADD.find(x=>x.id===id)).filter(Boolean);
+ const quick=[S.addon,...['roti','maggi','sandwich','peanuts','milo'].filter(x=>x!==S.addon)].filter(x=>!hid('a:'+x)).slice(0,4).map(id=>ADD.find(x=>x.id===id)).filter(Boolean);
  let h=`<header class="top"><div><div class="eyebrow">${DAYS[dow]}, ${today.getDate()} ${MON[today.getMonth()]}</div><h1>Today</h1></div><button class="icon-btn" data-act="settings" aria-label="Plan settings">${ic('gear')}</button></header>`;
  if(st.ramadan)h+=`<div class="card note"><h2>Ramadan mode</h2><p class="sub">This month the goal is to hold your weight. Keep sessions to 10 minutes after tarawih and take your add-on at sahur.</p></div>`;
  h+=`<section class="card hero"><div class="row"><div class="sp"><div class="eyebrow">Eaten today</div><div class="huge num">${t.toLocaleString()}<span> kcal</span></div><div class="mute num">${gap>0?`${gap.toLocaleString()} left of ${tg.toLocaleString()}`:`Target of ${tg.toLocaleString()} reached`}${tg>2400?' · cardio day':''}</div></div>${ring(t/tg)}</div>
@@ -507,10 +518,14 @@ function vFood(){
  let h=`<header class="top"><div><div class="eyebrow">No counting, just tapping</div><h1>Food</h1></div></header>
  <div class="card"><h2>Today</h2><div class="gap"></div>${kcalBar()}<p class="mute" style="margin:8px 0 0">Calories are rough estimates</p></div>
  ${aiCard()}
- <div class="card"><h2>Meals</h2><p class="sub">Tap what you ate. Tap it again to undo.</p>
- ${MEALS.map(([k,l])=>`<div class="flabel">${l}</div><div class="opts">${menuOf(k).map(([id,n,kc])=>`<button data-act="meal" data-m="${k}" data-v="${id}" aria-pressed="${f.meals[k]===id}">${f.meals[k]===id?ic('check'):''}${esc(n)}${kc?`<span class="k num">${kc}</span>`:''}</button>`).join('')}<button class="addf" data-act="newfood" data-m="${k}">${ic('plus')}Add food</button></div>`).join('')}</div>
- <div class="card"><div class="row"><h2 class="sp">Add-ons</h2><span class="num mute">+${pr} g protein</span></div>
- ${Object.entries(SRC).map(([s,l])=>`<div class="eyebrow" style="margin-top:16px">${l}</div><div class="tiles" style="margin-top:8px">${ADD.filter(a=>a.src===s).map(a=>`<button class="tile" data-act="addon" data-id="${a.id}" aria-pressed="${f.addons.includes(a.id)}"><b>${esc(a.name)}</b><span class="mute num">${a.kcal} kcal · ${a.p} g</span></button>`).join('')}</div>`).join('')}</div>`;
+ ${(()=>{
+  const edit=`<button class="btn q sm" data-act="editf" aria-pressed="${editF}">${editF?'Done':'Edit'}</button>`,gone=S.hidden.length;
+  const item=(key,n,kc)=>`<button class="del" data-act="fdel" data-k="${key}" aria-label="Delete ${esc(n)}">${ic('x')}${esc(n)}${kc?`<span class="k num">${kc}</span>`:''}</button>`;
+  return `<div class="card"><div class="row"><h2 class="sp">Meals</h2>${edit}</div><p class="sub">${editF?'Tap a food to delete it from your list. Past days keep their totals.':'Tap everything you ate. Tap again to undo.'}</p>
+  ${MEALS.map(([k,l])=>{const on=f.meals[k]||[],sum=foodK(k,on);return `<div class="flabel row"><span class="sp">${l}</span>${sum?`<span class="num mute">${sum.toLocaleString()} kcal</span>`:''}</div><div class="opts">${menuOf(k).filter(([id])=>!hid(k+':'+id)&&!(editF&&id==='skip')).map(([id,n,kc])=>editF?item(k+':'+id,n,kc):`<button data-act="meal" data-m="${k}" data-v="${id}" aria-pressed="${on.includes(id)}">${on.includes(id)?ic('check'):''}${esc(n)}${kc?`<span class="k num">${kc}</span>`:''}</button>`).join('')}${editF?'':`<button class="addf" data-act="newfood" data-m="${k}">${ic('plus')}Add food</button>`}</div>`}).join('')}</div>
+  <div class="card"><div class="row"><h2 class="sp">Add-ons</h2>${pr?`<span class="num mute">+${pr} g protein</span>`:''}${edit}</div>
+  ${Object.entries(SRC).map(([sr,l])=>{const xs=ADD.filter(a=>a.src===sr&&!hid('a:'+a.id));return xs.length?`<div class="eyebrow" style="margin-top:16px">${l}</div>${editF?`<div class="opts">${xs.map(a=>item('a:'+a.id,a.name,a.kcal)).join('')}</div>`:`<div class="tiles" style="margin-top:8px">${xs.map(a=>`<button class="tile" data-act="addon" data-id="${a.id}" aria-pressed="${f.addons.includes(a.id)}"><b>${esc(a.name)}</b><span class="mute num">${a.kcal} kcal · ${a.p} g</span></button>`).join('')}</div>`}`:''}).join('')}</div>
+  ${editF&&gone?`<button class="btn q w" data-act="funhide">Bring back ${gone} deleted ${gone===1?'food':'foods'}</button>`:''}`})()}`;
  return h;
 }
 
@@ -628,7 +643,7 @@ document.addEventListener('click',e=>{
  if(roll()){closeSheet();save();render();toast('New day, starting from 0');return}
  const a=b.dataset.act,ex=b.dataset.ex,i=+b.dataset.i;
  switch(a){
-  case 'tab':S.tab=b.dataset.t;scrollTo(0,0);break;
+  case 'tab':S.tab=b.dataset.t;editF=false;scrollTo(0,0);break;
   case 'energy':S.energy=b.dataset.v;break;
   case 'start':S.energy=S.energy||'mid';S.tab='train';scrollTo(0,0);break;
   case 'anyway':S.forceLift=TK;break;
@@ -640,7 +655,13 @@ document.addEventListener('click',e=>{
   case 'set':{const s=sess().sets[ex][i];s.done=!s.done;if(s.done)startRest();break}
   case 'finish':finish();break;
   case 'addon':{const f=food(),id=b.dataset.id,k=f.addons.indexOf(id);k<0?f.addons.push(id):f.addons.splice(k,1);break}
-  case 'meal':{const m=food().meals,k=b.dataset.m;if(m[k]===b.dataset.v)delete m[k];else m[k]=b.dataset.v;break}
+  case 'meal':{const m=food().meals,k=b.dataset.m,v=b.dataset.v,on=m[k]||[];
+   m[k]=on.includes(v)?on.filter(x=>x!==v):v==='skip'?['skip']:on.filter(x=>x!=='skip').concat(v);if(!m[k].length)delete m[k];break}
+  case 'editf':editF=!editF;break;
+  case 'fdel':{const k=b.dataset.k,m=k[0],id=k.slice(2),f=food();S.hidden.push(k);
+   if(m==='a')f.addons=f.addons.filter(x=>x!==id);else if(f.meals[m]){f.meals[m]=f.meals[m].filter(x=>x!==id);if(!f.meals[m].length)delete f.meals[m]}
+   toast('Deleted from your list');break}
+  case 'funhide':S.hidden=[];toast('Foods are back');break;
   case 'pick':S.addon=b.dataset.id;closeSheet();break;
   case 'change':openSheet('pick');return;
   case 'settings':openSheet('settings');return;
@@ -660,7 +681,7 @@ document.addEventListener('click',e=>{
   case 'aisave':{const x=aiRes.items[i];nf={name:x.name,kcal:String(x.kcal),m:mealNow()};openSheet('food');return}
   case 'fmeal':nf.m=b.dataset.m;renderSheet();return;
   case 'fsave':{const n=nf.name.trim(),k=Math.round(+nf.kcal);if(!n||!(k>0&&k<5000)){toast('Add a name and calories');return}
-   S.custom=S.custom||{b:[],l:[],d:[]};const id='c'+Date.now();S.custom[nf.m].push([id,n.slice(0,40),k]);food().meals[nf.m]=id;closeSheet();toast('Saved to your '+({b:'breakfast',l:'lunch',d:'dinner'})[nf.m]+' foods');break}
+   S.custom=S.custom||{b:[],l:[],d:[]};const id='c'+Date.now();S.custom[nf.m].push([id,n.slice(0,40),k]);{const m=food().meals;m[nf.m]=(m[nf.m]||[]).filter(x=>x!=='skip').concat(id)}closeSheet();toast('Saved to your '+({b:'breakfast',l:'lunch',d:'dinner'})[nf.m]+' foods');break}
   case 'ask':ask();return;
   case 'key':keyDraft='';keyMsg='';openSheet('key');return;
   case 'keysave':saveKey();return;
