@@ -453,6 +453,13 @@ function cardioForm(){
  return h+`<button class="btn w" data-act="csave" style="margin-top:16px" ${d.type?'':'disabled'}>${d.type?'Save':'Pick one to save'}</button></div>`;
 }
 function cardioSummary(c){return c.type==='rest'?'Rested today':c.type==='swim'?`Swim · ${c.min} min · ${c.laps} laps`:`Badminton · ${c.min} min · ${c.feel}`}
+// A lifting day missed in the last 2 days, unless catching up would land right before the next session
+function missedLift(){
+ if(isLift(today)||S.done[TK]||S.settings.lift.includes(addDays(today,1).getDay()))return null;
+ const began=[...Object.keys(S.done),...Object.keys(S.food),...S.weights.map(x=>x.d)].sort()[0];
+ for(const n of [-1,-2]){const d=addDays(today,n),k=key(d);if(S.done[k])return null;if(S.settings.lift.includes(d.getDay()))return began<=k?d:null}
+ return null;
+}
 function vToday(){
  const dow=today.getDay(),st=S.settings,lift=isLift(today),cardioDay=st.cardio.includes(dow);
  const f=food(),t=total(),tg=target(),gap=tg-t;
@@ -469,6 +476,8 @@ function vToday(){
   if(S.done[TK])tk+=task(true,'Session done',`${S.done[TK]} hard sets logged`);
   else{const lv=S.energy||'mid';
    tk+=task(false,'Tonight\'s session','How\'s your energy after the commute?')+`<div class="in"><div class="seg">${Object.entries(LEN).map(([k,L])=>`<button data-act="energy" data-v="${k}" aria-pressed="${lv===k}">${L.label}<small>${L.min} min</small></button>`).join('')}</div><button class="btn w" data-act="start" style="margin-top:12px">Start ${LEN[lv].min}-minute session</button></div>`}
+ }else if(missedLift()){
+  tk+=task(false,`Catch up on ${DAYS[missedLift().getDay()]}`,'You missed that session. A short one today keeps the week on track')+`<div class="in"><button class="btn w" data-act="catchup">Start 10-minute session</button></div>`;
  }else if(!cardioDay){
   const next=[1,2,3,4,5,6,7].map(n=>addDays(today,n)).find(d=>st.lift.includes(d.getDay()));
   tk+=`<div class="task"><div class="d rest"></div><div class="sp"><b>Rest day</b><div class="mute">Muscle grows today${next?`. Next session ${DAYS[next.getDay()]}`:''}</div></div><button class="btn q sm" data-act="anyway">Train anyway</button></div>`;
@@ -480,7 +489,7 @@ function vToday(){
  h+=`<section class="card"><h2>Tonight</h2>${tk}</section>`;
  const s0=sow();let lifts=0,done=0;
  const cells=DAYS.map((dn,i)=>{const d=addDays(s0,i),k=key(d),L=isLift(d),past=k<TK;let cl='rest',inner='';
-  if(L)lifts++;
+  if(st.lift.includes(i))lifts++;
   if(S.done[k]){cl='done';inner=ic('check');done++}
   else if(active(k)){cl='cdone';inner=ic('wave')}
   else if(L)cl=past?'miss':'plan';
@@ -651,6 +660,7 @@ document.addEventListener('click',e=>{
   case 'energy':S.energy=b.dataset.v;break;
   case 'start':S.energy=S.energy||'mid';S.tab='train';scrollTo(0,0);break;
   case 'anyway':S.forceLift=TK;break;
+  case 'catchup':S.forceLift=TK;S.energy='mid';S.tab='train';scrollTo(0,0);break;
   case 'cdset':{const f=b.dataset.f,v=b.dataset.v;S.cd=S.cd||{min:60,laps:10,feel:'Okay'};S.cd[f]=f==='min'?+v:v;break}
   case 'lapinc':case 'lapdec':S.cd.laps=Math.max(0,S.cd.laps+(a==='lapinc'?1:-1));break;
   case 'csave':{const d=S.cd;if(!d?.type)return;S.cardio[TK]=d.type==='rest'?{type:'rest'}:d.type==='swim'?{type:'swim',min:d.min,laps:d.laps}:{type:'badminton',min:d.min,feel:d.feel};S.cd=null;toast('Cardio saved');break}

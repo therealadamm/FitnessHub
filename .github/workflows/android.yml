@@ -30,7 +30,7 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: App icon, dark launch screen and version
+      - name: App icon, dark launch screen, camera and version
         run: |
           RES=android/app/src/main/res
           for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
@@ -40,6 +40,9 @@ jobs:
           done
           sed -i 's|<item name="android:background">@drawable/splash</item>|<item name="android:background">#050c08</item><item name="windowSplashScreenBackground">#050c08</item>|' $RES/values/styles.xml
           grep -q windowSplashScreenBackground $RES/values/styles.xml
+          # Android hides the camera app from us unless we declare it; without this the Camera button opens the gallery.
+          sed -i 's|^</manifest>|    <queries><intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent></queries>\n</manifest>|' android/app/src/main/AndroidManifest.xml
+          grep -q IMAGE_CAPTURE android/app/src/main/AndroidManifest.xml
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
           grep -q "versionCode ${{ github.run_number }}$" android/app/build.gradle
 
