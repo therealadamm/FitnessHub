@@ -520,6 +520,7 @@ function vTrain(){
    <span>${beat?'<span class="tag">+'+(x.r-(st.last[i]??st.last[0]))+'</span>':''}</span>
    <button class="chk" data-act="set" data-ex="${id}" data-i="${i}" aria-pressed="${x.done}" aria-label="Set ${i+1} done">${ic('check')}</button></div>`}).join('')}</div></div>`;
  }
+ if(isLate())h+=`<div class="card"><h2>Save this session to</h2><div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px">${[true,false].map(y=>`<button data-act="late" data-v="${y}" aria-pressed="${lateYday===y}">${DAYS[addDays(today,y?-1:0).getDay()]}<small>${y?'Last night':'Today'}</small></button>`).join('')}</div></div>`;
  h+=`<button class="btn w" data-act="finish" ${any?'':'disabled'}>${any?'Finish session':'Tick a set to finish'}</button><div class="gap"></div>`;
  h+=`<div class="card"><h2>Hard sets this week</h2><p class="sub">Aim for about 10 per muscle. Sets close to failure are the ones that count.</p><div class="gap"></div>
  ${Object.entries(weekSets()).map(([m,n])=>`<div class="mus"><span>${m}</span><div class="bar"><i style="width:${Math.min(100,n*10)}%"></i></div><span class="num mute" style="text-align:right">${n} / 10</span></div>`).join('')}</div>`;
@@ -637,14 +638,17 @@ function stopRest(){clearInterval(tm);$('#timer').classList.remove('on')}
 function startRest(){left=90;clearInterval(tm);showT();tm=setInterval(()=>{left--;if(left<=0)stopRest();else showT()},1000)}
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),1800)}
 
+// Between midnight and 4am a session usually belongs to the evening before
+let lateYday=true;
+const isLate=()=>new Date().getHours()<4&&key(noon())===TK;
 function finish(){
- const s=sess();let n=0;
+ const s=sess(),day=isLate()&&lateYday?key(addDays(today,-1)):TK;let n=0;
  for(const [id,sets] of Object.entries(s.sets)){
   const d=sets.filter(x=>x.done);if(!d.length)continue;n+=d.length;
-  const m=EX.find(x=>x.id===id).m;const g=S.log[TK]||(S.log[TK]={m:{},x:[]});g.m[m]=(g.m[m]||0)+d.length;g.x.push({id,kg:S.ex[id].kg,r:d.map(x=>x.r)});
+  const m=EX.find(x=>x.id===id).m;const g=S.log[day]||(S.log[day]={m:{},x:[]});g.m[m]=(g.m[m]||0)+d.length;g.x.push({id,kg:S.ex[id].kg,r:d.map(x=>x.r)});
   const last=S.ex[id].last;S.ex[id].last=sets.map((x,j)=>x.done?x.r:(last[j]??x.r));
  }
- S.done[TK]=(S.done[TK]||0)+n;S.session=null;stopRest();S.tab='today';scrollTo(0,0);toast(`Session saved, ${n} hard sets`);
+ S.done[day]=(S.done[day]||0)+n;S.session=null;stopRest();S.tab='today';scrollTo(0,0);toast(`Saved to ${DAYS[new Date(day+'T12:00:00').getDay()]}, ${n} hard ${n===1?'set':'sets'}`);
 }
 function saveW(){
  const v=parseFloat($('#wkg').value);if(!(v>=30&&v<=120)){toast('Enter your weight in kg');return}
@@ -668,6 +672,7 @@ document.addEventListener('click',e=>{
   case 'inc':case 'dec':{const s=sess().sets[ex][i];s.r=Math.max(1,Math.min(30,s.r+(a==='inc'?1:-1)));break}
   case 'set':{const s=sess().sets[ex][i];s.done=!s.done;if(s.done)startRest();break}
   case 'finish':finish();break;
+  case 'late':lateYday=b.dataset.v==='true';break;
   case 'addon':{const f=food(),id=b.dataset.id,k=f.addons.indexOf(id);k<0?f.addons.push(id):f.addons.splice(k,1);break}
   case 'meal':{const m=food().meals,k=b.dataset.m,v=b.dataset.v,on=m[k]||[];
    m[k]=on.includes(v)?on.filter(x=>x!==v):v==='skip'?['skip']:on.filter(x=>x!=='skip').concat(v);if(!m[k].length)delete m[k];break}
