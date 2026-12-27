@@ -26,7 +26,7 @@ jobs:
       - name: Create the Android project
         run: |
           mkdir -p www
-          cp index.html www/
+          cp -r index.html world.js vendor fonts www/
           npx cap add android
           npx cap sync android
 
@@ -38,7 +38,7 @@ jobs:
             cp android-res/ic_launcher-$d.png $RES/mipmap-$d/ic_launcher_round.png
             cp android-res/ic_launcher_foreground-$d.png $RES/mipmap-$d/ic_launcher_foreground.png
           done
-          sed -i 's|<item name="android:background">@drawable/splash</item>|<item name="android:background">#050c08</item><item name="windowSplashScreenBackground">#050c08</item>|' $RES/values/styles.xml
+          sed -i 's|<item name="android:background">@drawable/splash</item>|<item name="android:background">#0c0d0e</item><item name="windowSplashScreenBackground">#0c0d0e</item>|' $RES/values/styles.xml
           grep -q windowSplashScreenBackground $RES/values/styles.xml
           # Android hides the camera app from us unless we declare it; without this the Camera button opens the gallery.
           sed -i 's|^</manifest>|    <queries><intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent></queries>\n</manifest>|' android/app/src/main/AndroidManifest.xml

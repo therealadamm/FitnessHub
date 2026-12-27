@@ -2,13 +2,13 @@
 
 <h1 align="center">FitnessHub</h1>
 
-<p align="center">A personal trainer for gaining weight in a healthy way: food, short dumbbell sessions and a weight trend.</p>
+<p align="center">A personal trainer for gaining weight in a healthy way: food, short dumbbell sessions and a weight trend, told as the voyage home in the Odyssey.</p>
 
 <p align="center">
-  <img src="screenshots/today.png" width="170" alt="Today: calories eaten and tonight's session">
-  <img src="screenshots/train.png" width="170" alt="Train: sets and reps against last time">
-  <img src="screenshots/food.png" width="170" alt="Food: ask AI for calories or tap meals">
-  <img src="screenshots/progress.png" width="170" alt="Progress: weight trend toward a target">
+  <img src="screenshots/today.png" width="170" alt="Today: a ship whose sail fills with calories eaten">
+  <img src="screenshots/train.png" width="170" alt="Train: a firelit hall with a row of bronze axes">
+  <img src="screenshots/food.png" width="170" alt="Food: a hearth that grows as meals are tapped">
+  <img src="screenshots/progress.png" width="170" alt="Progress: a ship nearing the next island">
 </p>
 
 <p align="center"><sub>Everything in these screenshots is made up.</sub></p>
@@ -19,6 +19,19 @@
 - Train has short home dumbbell sessions. You say how tired you are and it picks 5, 10 or 20 minutes, then shows the reps to beat from last time. Each exercise has a small moving figure that shows the form.
 - Food lets you tap what you ate. You can also type it or take a photo and get a calorie estimate, using your own free Gemini key.
 - Progress draws a 7-day average of your weight, because daily numbers jump around. It also keeps food history and cardio.
+
+## The design
+
+Each tab is a live 3D scene that follows your real numbers.
+
+- Today is a ship at sea. The sail fills as you eat, and the light follows the time of day.
+- Train is the bow contest in Ithaca. Each set you tick sends an arrow through one more axe.
+- Food is a hearth, and the fire grows with your calories.
+- Progress is the voyage from Troy to Ithaca. It splits your start and target weight into eight equal legs between nine places.
+
+The opening shot plays once a day. Sound is off until you tap the speaker. The gear menu has a setting for the light on the sea. If a phone can't draw 3D, the app still works without the scenes.
+
+Every scene is modelled in code, with no film footage or images. The previous green design is kept in the `design-green-glass` branch.
 
 You can try it in a browser at https://therealadamm.github.io/FitnessHub/. It starts empty, and whatever you enter stays in your browser.
 
@@ -66,7 +79,7 @@ Go to **Actions > Android APK > Run workflow**. When it finishes, `FitnessHub.ap
 
 **The targets in the code were set for me, so change them before you use the app.** It is built for someone who wants to gain weight. If you're not sure what your numbers should be, ask a doctor or dietitian.
 
-The whole app is `index.html`. Search for these:
+The app is `index.html`, and the 3D scenes are in `world.js`. In `index.html`, search for these:
 
 | To change | Look for |
 |---|---|
@@ -83,4 +96,5 @@ Lifting days and cardio days can be changed inside the app.
 
 - History is saved under the key `naik-v1`. Renaming it makes the app start empty.
 - Each date has its own food record and starts at 0 kcal.
-- The same `index.html` is both the website and the Android app.
+- The same files are both the website and the Android app. If you add a new file, also add it to the `cp` line in `.github/workflows/android.yml`.
+- `vendor/` holds three.js (MIT) and `fonts/` holds GFS Neohellenic and Commissioner (SIL Open Font License).

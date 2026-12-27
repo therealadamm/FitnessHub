@@ -2,7 +2,7 @@
   "appId": "com.therealadamm.fitnesshub",
   "appName": "FitnessHub",
   "webDir": "www",
-  "backgroundColor": "#050c08",
+  "backgroundColor": "#0c0d0e",
   "android": {
     "allowMixedContent": false,
     "webContentsDebuggingEnabled": false
