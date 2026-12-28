@@ -2,13 +2,14 @@
 
 <h1 align="center">FitnessHub</h1>
 
-<p align="center">A personal trainer for gaining weight in a healthy way: food, short dumbbell sessions and a weight trend, told as the voyage home in the Odyssey.</p>
+<p align="center">A personal trainer for gaining weight in a healthy way: food, short dumbbell sessions and a weight trend, each in its own live 3D room.</p>
 
 <p align="center">
-  <img src="screenshots/today.png" width="170" alt="Today: a ship whose sail fills with calories eaten">
-  <img src="screenshots/train.png" width="170" alt="Train: a firelit hall with a row of bronze axes">
-  <img src="screenshots/food.png" width="170" alt="Food: a hearth that grows as meals are tapped">
-  <img src="screenshots/progress.png" width="170" alt="Progress: a ship nearing the next island">
+  <img src="screenshots/today.png" width="170" alt="Today: a gym on a workout day, with calories eaten below">
+  <img src="screenshots/train.png" width="170" alt="Train: a figure doing the current exercise">
+  <img src="screenshots/food.png" width="170" alt="Food: a dinner table holding the food tapped so far">
+  <img src="screenshots/progress.png" width="170" alt="Progress: a figure climbing stairs to the target weight">
+  <img src="screenshots/sick.png" width="170" alt="Sick day: a figure asleep in bed while it rains">
 </p>
 
 <p align="center"><sub>Everything in these screenshots is made up.</sub></p>
@@ -19,19 +20,20 @@
 - Train has short home dumbbell sessions. You say how tired you are and it picks 5, 10 or 20 minutes, then shows the reps to beat from last time. Each exercise has a small moving figure that shows the form.
 - Food lets you tap what you ate. You can also type it or take a photo and get a calorie estimate, using your own free Gemini key.
 - Progress draws a 7-day average of your weight, because daily numbers jump around. It also keeps food history and cardio.
+- Sick day pauses the plan. Tap "I'm sick" and the workout and calorie target stop, nothing counts as missed, and the day stays out of your averages and weight pace. The first session back is the short one.
+- An evening reminder, at 8:30 pm unless you change it, asks about whatever is still open: the workout, your weight or food. It stays quiet when everything is done. Android app only.
 
 ## The design
 
-Each tab is a live 3D scene that follows your real numbers.
+Green glass over a live 3D room that follows your real numbers. Drag to look around, and tap to make something happen.
 
-- Today is a ship at sea. The sail fills as you eat, and the light follows the time of day.
-- Train is the bow contest in Ithaca. Each set you tick sends an arrow through one more axe.
-- Food is a hearth, and the fire grows with your calories.
-- Progress is the voyage from Troy to Ithaca. It splits your start and target weight into eight equal legs between nine places.
+- Gym: a figure does the exercise you are on, and a light on the wall turns on for each set you tick.
+- Pool or badminton court: shown on Today when you log a swim or badminton.
+- Dinner table: every food you tap lands on it, and the ring around the edge closes at your target.
+- Stairs: the figure climbs from your first weight to your target.
+- Bedroom: rest days, and sick days with rain on the window.
 
-The opening shot plays once a day. Sound is off until you tap the speaker. The gear menu has a setting for the light on the sea. If a phone can't draw 3D, the app still works without the scenes.
-
-Every scene is modelled in code, with no film footage or images. The previous green design is kept in the `design-green-glass` branch.
+Everything is modelled in code, with no image files. If a phone can't draw 3D, the app still works without the rooms. Two older designs are kept in branches: `design-green-glass` (the same look without the rooms) and `design-odyssey`.
 
 You can try it in a browser at https://therealadamm.github.io/FitnessHub/. It starts empty, and whatever you enter stays in your browser.
 
@@ -79,7 +81,7 @@ Go to **Actions > Android APK > Run workflow**. When it finishes, `FitnessHub.ap
 
 **The targets in the code were set for me, so change them before you use the app.** It is built for someone who wants to gain weight. If you're not sure what your numbers should be, ask a doctor or dietitian.
 
-The app is `index.html`, and the 3D scenes are in `world.js`. In `index.html`, search for these:
+The app is `index.html`, and the 3D rooms are in `world.js`. In `index.html`, search for these:
 
 | To change | Look for |
 |---|---|
@@ -87,14 +89,14 @@ The app is `index.html`, and the 3D scenes are in `world.js`. In `index.html`, s
 | Daily calories | `2400` in `target()`, then the other places that say `2400` or `2,400` |
 | Meals and quick-add foods | `MENU` and `ADD` |
 | Exercises and starting weights | `EX` and `fresh()` |
+| Reminder wording | `reminder()` |
 | What the AI knows about you | The prompt in `ask()` |
 
 Lifting days and cardio days can be changed inside the app.
-
 
 ## Good to know before editing
 
 - History is saved under the key `naik-v1`. Renaming it makes the app start empty.
 - Each date has its own food record and starts at 0 kcal.
 - The same files are both the website and the Android app. If you add a new file, also add it to the `cp` line in `.github/workflows/android.yml`.
-- `vendor/` holds three.js (MIT) and `fonts/` holds GFS Neohellenic and Commissioner (SIL Open Font License).
+- `vendor/` holds three.js (MIT) and `fonts/` holds Figtree (SIL Open Font License).
