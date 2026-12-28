@@ -520,7 +520,8 @@ function reminder(n=0){
  if(!b.length)return null;
  return {title:lift?'Up for a workout tonight?':noW?'You haven\'t logged your weight':'Still room for a snack',body:b.join(' '),type:lift?'lift':noW?'weigh':'food'};
 }
-const note=(id,r,at,k)=>({id,title:r.title,body:r.body,largeBody:r.body,channelId:'evening',smallIcon:'ic_stat_fit',iconColor:'#2DB06B',actionTypeId:r.type,schedule:{at,allowWhileIdle:true},extra:{day:k}});
+// Exact alarms make the plugin open an Android settings page on every schedule call, so accept a few minutes' delay
+const note=(id,r,at,k)=>({id,title:r.title,body:r.body,largeBody:r.body,channelId:'evening',smallIcon:'ic_stat_fit',iconColor:'#2DB06B',actionTypeId:r.type,isExactNotification:false,...(at&&{schedule:{at,allowWhileIdle:true}}),extra:{day:k}});
 async function planPush(){
  const old=(await LN.getPending()).notifications.filter(x=>PIDS.includes(x.id)).map(({id})=>({id}));if(old.length)await LN.cancel({notifications:old});
  pushOff=(await LN.checkPermissions()).display!=='granted';if(!S.settings.remind||pushOff)return;
@@ -534,7 +535,7 @@ async function pushAllow(){const ok=(await LN.requestPermissions()).display==='g
 async function pushTest(){
  if(!await pushAllow()){toast('Allow notifications for FitnessHub in Android settings');return}
  const r=reminder()||{title:'All done for today',body:'You logged everything, so the real reminder stays quiet tonight.',type:'done'};
- await LN.schedule({notifications:[note(PTEST,r,new Date(Date.now()+4000),TK)]});toast('Coming in a few seconds');
+ await LN.schedule({notifications:[note(PTEST,r,null,TK)]});toast('Test sent');
 }
 function pushAct(a,day){
  roll();closeSheet();S.tab='today';scrollTo(0,0);

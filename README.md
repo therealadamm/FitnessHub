@@ -21,7 +21,7 @@
 - Food lets you tap what you ate. You can also type it or take a photo and get a calorie estimate, using your own free Gemini key.
 - Progress draws a 7-day average of your weight, because daily numbers jump around. It also keeps food history and cardio.
 - Sick day pauses the plan. Tap "I'm sick" and the workout and calorie target stop, nothing counts as missed, and the day stays out of your averages and weight pace. The first session back is the short one.
-- An evening reminder, at 8:30 pm unless you change it, asks about whatever is still open: the workout, your weight or food. It stays quiet when everything is done. Android app only.
+- An evening reminder, at 8:30 pm unless you change it, asks about whatever is still open: the workout, your weight or food. Android may deliver it a few minutes late. It stays quiet when everything is done. Android app only.
 
 ## The design
 
@@ -33,7 +33,7 @@ Green glass over a live 3D room that follows your real numbers. Drag to look aro
 - Stairs: the figure climbs from your first weight to your target.
 - Bedroom: rest days, and sick days with rain on the window.
 
-Everything is modelled in code, with no image files. If a phone can't draw 3D, the app still works without the rooms. Two older designs are kept in branches: `design-green-glass` (the same look without the rooms) and `design-odyssey`.
+Everything is modelled in code, with no image files. If a phone can't draw 3D, the app still works without the rooms. The same look without the rooms is kept in the `design-green-glass` branch.
 
 You can try it in a browser at https://therealadamm.github.io/FitnessHub/. It starts empty, and whatever you enter stays in your browser.
 
