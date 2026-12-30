@@ -23,6 +23,10 @@
 - Sick day pauses the plan. Tap "I'm sick" and the workout and calorie target stop, nothing counts as missed, and the day stays out of your averages and weight pace. The first session back is the short one.
 - An evening reminder, at 8:30 pm unless you change it, asks about whatever is still open: the workout, your weight or food. Android may deliver it a few minutes late. It stays quiet when everything is done. Android app only.
 
+## Getting around
+
+Swipe left or right on the cards to open the tab next to the one you're on, or tap the tab. Dragging on the 3D room still looks around the room.
+
 ## The design
 
 Green glass over a live 3D room that follows your real numbers. Drag to look around, and tap to make something happen.
@@ -81,7 +85,7 @@ Go to **Actions > Android APK > Run workflow**. When it finishes, `FitnessHub.ap
 
 **The targets in the code were set for me, so change them before you use the app.** It is built for someone who wants to gain weight. If you're not sure what your numbers should be, ask a doctor or dietitian.
 
-The app is `index.html`, and the 3D rooms are in `world.js`. In `index.html`, search for these:
+The app is `index.html`, and the 3D rooms are in `world.js`. Swiping between tabs is in `swipe.js`. In `index.html`, search for these:
 
 | To change | Look for |
 |---|---|

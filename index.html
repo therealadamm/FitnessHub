@@ -21,7 +21,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 </head>
 <body>
 <style>
-.app{max-width:480px;margin:0 auto;min-height:100dvh;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(124px + env(safe-area-inset-bottom))}
+.app{touch-action:pan-y pinch-zoom;overflow-x:clip;max-width:480px;margin:0 auto;min-height:100dvh;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(124px + env(safe-area-inset-bottom))}
 .top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:8px 0 20px}
 .eyebrow{font-size:15px;color:var(--ink2)}
 h1{font-size:34px;line-height:1.05;font-weight:600;margin:2px 0 0;letter-spacing:-.01em}
@@ -865,6 +865,7 @@ document.addEventListener('change',e=>{
  const r=new FileReader();r.onload=()=>{S.photos[p]=r.result;render()};r.readAsDataURL(e.target.files[0]);
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetKind)closeSheet();if(e.key==='Enter'&&e.target.id==='wkg'){roll();saveW();save();render()}});
+import('./swipe.js').then(m=>m.swipe({page:'.app',skip:'input:focus,[data-scene]',parts:()=>document.querySelectorAll('#view>:not([data-scene])')}));
 native?.App?.addListener('backButton',()=>{
  if(sheetKind)closeSheet();else if(S.tab!=='today'){S.tab='today';editF=false;scrollTo(0,0);save();render()}else native.App.minimizeApp();
 });

@@ -26,7 +26,7 @@ jobs:
       - name: Create the Android project
         run: |
           mkdir -p www
-          cp -r index.html world.js vendor fonts www/
+          cp -r index.html world.js swipe.js vendor fonts www/
           npx cap add android
           npx cap sync android
 
