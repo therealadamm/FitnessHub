@@ -17,8 +17,11 @@
 ## What it does
 
 - Today shows calories eaten against a target, one-tap foods, the morning weigh-in and tonight's session.
-- Train has short home dumbbell sessions. You say how tired you are and it picks 5, 10 or 20 minutes, then shows the reps to beat from last time. Each exercise has a small moving figure that shows the form.
+- The plan is two lifting days a week, Wednesday and Saturday. Miss one and it moves to the next day. It only shows as missed once both days have passed.
+- Today shows one activity at a time. On weekends it asks if you're lifting, playing badminton, swimming or resting.
+- Train has home dumbbell sessions of 5, 10, 20 or 40 minutes, and shows the reps to beat from last time. Once you reach the heaviest dumbbell your plates allow, it adds reps instead of weight. Each exercise has a small moving figure that shows the form.
 - Food lets you tap what you ate. You can also type it or take a photo and get a calorie estimate, using your own free Gemini key.
+- The calorie target starts at 2,200. Hit it on 5 of the last 7 days and the app offers 100 more. From 2,400 up, it only offers more if your weight has stopped climbing.
 - Progress draws a 7-day average of your weight, because daily numbers jump around. It also keeps food history and cardio.
 - Sick day pauses the plan. Tap "I'm sick" and the workout and calorie target stop, nothing counts as missed, and the day stays out of your averages and weight pace. The first session back is the short one.
 - An evening reminder, at 8:30 pm unless you change it, asks about whatever is still open: the workout, your weight or food. Android may deliver it a few minutes late. It stays quiet when everything is done. Android app only.
@@ -90,17 +93,19 @@ The app is `index.html`, and the 3D rooms are in `world.js`. Swiping between tab
 | To change | Look for |
 |---|---|
 | Target weight | `target:49.5` in `fresh()` |
-| Daily calories | `2400` in `target()`, then the other places that say `2400` or `2,400` |
+| Starting calories | `kcal:2200` in `fresh()` |
+| When calories go up | `raise()` |
 | Meals and quick-add foods | `MENU` and `ADD` |
 | Exercises and starting weights | `EX` and `fresh()` |
 | Reminder wording | `reminder()` |
 | What the AI knows about you | The prompt in `ask()` |
 
-Lifting days and cardio days can be changed inside the app.
+Lifting days, cardio days and your heaviest dumbbell can be changed inside the app.
 
 ## Good to know before editing
 
 - History is saved under the key `naik-v1`. Renaming it makes the app start empty.
+- `python3 tests/plan.py` checks the weekly plan, old data, calorie steps and rep targets. It needs Playwright and Chrome.
 - Each date has its own food record and starts at 0 kcal.
 - The same files are both the website and the Android app. If you add a new file, also add it to the `cp` line in `.github/workflows/android.yml`.
 - `vendor/` holds three.js (MIT) and `fonts/` holds Figtree (SIL Open Font License).

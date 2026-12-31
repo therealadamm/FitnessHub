@@ -37,6 +37,7 @@ h2{font-size:17px;font-weight:600;margin:0}
 .btn.sm{min-height:36px;padding:0 14px;font-size:15px}
 .icon-btn{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;background:var(--card);-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass);box-shadow:var(--hi),0 0 0 1px var(--line)}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--fill);padding:4px;border-radius:12px}
+.seg.s2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .seg.s4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .seg button{min-height:44px;border-radius:9px;font-size:15px;font-weight:500;color:var(--ink2);transition:background-color .15s,color .15s;line-height:1.2}
 .seg button[aria-pressed=true]{background:linear-gradient(180deg,#2db06b,#167744);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 2px 6px rgba(0,0,0,.3)}
@@ -236,18 +237,20 @@ const MENU={
  l:[['berlauk','Nasi berlauk, drumstick',750],['lemak','Nasi lemak',650],['burger','Burger',550],['mac','Mac and cheese',600],['spag','Spaghetti',650],['skip','Skipped',0]],
  d:[['moms','Mom\'s cooking, small plate',400],['momf','Mom\'s cooking, full plate',650],['maggi','Maggi',380],['skip','Skipped',0]]
 };
-const LEN={low:{label:'Tired',min:5,ex:['squat','press','row'],sets:1},mid:{label:'Okay',min:10,ex:['squat','press','row','ohp'],sets:2},high:{label:'Good',min:20,ex:['squat','press','row','ohp','rdl','curl'],sets:2}};
+const LEN={low:{label:'Tired',min:5,ex:['squat','press','row'],sets:1},mid:{label:'Okay',min:10,ex:['squat','press','row','ohp'],sets:2},high:{label:'Good',min:20,ex:['squat','press','row','ohp','rdl','curl'],sets:2},full:{label:'Full',min:40,ex:['squat','press','row','ohp','rdl','curl'],sets:3}};
 const MEALS=[['b','Breakfast'],['l','Lunch'],['d','Dinner']];
 
 function fresh(){
- return {v:4,hidden:[],day:TK,tab:'today',energy:null,session:null,done:{},log:{},cardio:{},forceLift:null,weights:[],food:{},sick:{},addon:'roti',
-  settings:{lift:[0,2,4],cardio:[5,6],ramadan:false,target:49.5,remind:true,remindAt:'20:30'},
+ return {v:5,hidden:[],day:TK,tab:'today',energy:null,session:null,done:{},log:{},cardio:{},forceLift:null,weights:[],food:{},sick:{},addon:'roti',
+  settings:{lift:[3,6],cardio:[0,6],kcal:2200,kcalAt:'',maxKg:9,ramadan:false,target:49.5,remind:true,remindAt:'20:30'},
   ex:{squat:{kg:9,last:[]},press:{kg:9,last:[]},row:{kg:9,last:[]},ohp:{kg:7,last:[]},rdl:{kg:9,last:[]},curl:{kg:6,last:[]}},photos:{}};
 }
 // Versions 1 and 2 shipped with made-up history and pre-picked meals. Strip those, keep what was really logged.
 // Version 4: a meal holds a list of foods instead of one
+// Version 5: two lifting days with a backup day each, so the old day choices no longer fit
 function migrate(o){
- const n=migrate3(o);n.v=4;
+ const n=migrate3(o);n.v=5;
+ if(!(o.v>=5)){n.settings.lift=[3,6];n.settings.cardio=[0,6];n.cd=null}
  for(const f of Object.values(n.food))for(const m in f.meals)if(!Array.isArray(f.meals[m]))f.meals[m]=[f.meals[m]];
  return n;
 }
@@ -315,15 +318,31 @@ function restore(txt){
  save();closeSheet();render();toast('Backup restored');
 }
 
-const sow=()=>addDays(today,-today.getDay());
-const isLift=d=>S.settings.lift.includes(d.getDay())||S.forceLift===key(d);
+// Weeks start on Monday, so Saturday and its Sunday backup count together
+const sow=()=>addDays(today,-(today.getDay()+6)%7);
+const liftDay=d=>S.settings.lift.includes(d.getDay());
+const began=()=>[...Object.keys(S.done),...Object.keys(S.food),...S.weights.map(x=>x.d)].sort()[0]||TK;
+// The day after a lifting day is its backup: true when that session still needs doing
+function moved(d){const p=addDays(d,-1),k=key(p);return liftDay(p)&&!liftDay(d)&&!S.done[k]&&!sick(k)&&began()<=k}
+const isLift=d=>liftDay(d)||moved(d)||S.forceLift===key(d);
+const weekend=()=>today.getDay()%6===0;
+const long=d=>d.toLocaleDateString('en',{weekday:'long'});
 function food(){return S.food[TK]||(S.food[TK]={meals:{},addons:[]})}
 const active=k=>{const c=S.cardio[k];return !!c&&c.type!=='rest'};
 // A sick day pauses the plan: no session, no calorie target, and nothing counts as missed
 const sick=k=>!!S.sick[k];
 const back=()=>!sick(TK)&&[1,2].some(n=>sick(key(addDays(today,-n))));
-const lvl=()=>S.energy||(back()?'low':'mid');
-function target(){return sick(TK)?0:2400+(active(TK)?300:0)}
+const lvl=()=>S.energy||(back()?'low':weekend()?'full':'high');
+function target(){return sick(TK)?0:S.settings.kcal+(active(TK)?300:0)}
+// Offer 100 kcal more after hitting the target on 5 of the last 7 days. From 2,400 up, only if weight is gaining under 0.25 kg a week
+function raise(){
+ const {kcal,kcalAt}=S.settings,hits=[1,2,3,4,5,6,7].map(n=>key(addDays(today,-n))).filter(k=>k>kcalAt&&!sick(k)&&S.food[k]?.g&&dayTotal(k)>=S.food[k].g).length;
+ if(sick(TK)||hits<5||kcal>=3000)return 0;
+ const w=rate();return kcal>=2400&&(w==null||w*7>=.25)?0:kcal+100;
+}
+// At the heaviest dumbbell the plates allow, progress comes from reps instead of weight
+const maxed=st=>st.kg>=S.settings.maxKg;
+function nextR(st,j){const l=st.last[j]??st.last[0];return l==null?8:Math.max(l,Math.min(maxed(st)?25:12,l+1))}
 function extra(){return food().addons.reduce((a,id)=>a+(ADD.find(x=>x.id===id)?.kcal||0),0)}
 function menuOf(k){const c=(S.custom?.[k]||[]);return MENU[k].slice(0,-1).concat(c,[MENU[k][MENU[k].length-1]])}
 const hid=k=>S.hidden.includes(k);
@@ -419,7 +438,7 @@ function sess(){
  const lv=lvl();
  if(!S.session||S.session.date!==TK||S.session.lv!==lv){
   const L=LEN[lv];
-  S.session={date:TK,lv,sets:Object.fromEntries(L.ex.map(id=>{const last=S.ex[id].last;return [id,Array.from({length:L.sets},(_,i)=>{const l=last[i]??last[0];return {r:l==null?8:Math.max(l,Math.min(12,l+1)),done:false}})]}))};
+  S.session={date:TK,lv,sets:Object.fromEntries(L.ex.map(id=>{return [id,Array.from({length:L.sets},(_,i)=>({r:nextR(S.ex[id],i),done:false}))]}))};
  }
  return S.session;
 }
@@ -469,10 +488,16 @@ function tabs(){
 
 function ring(p){const r=46,c=2*Math.PI*r;return `<svg class="ring" viewBox="0 0 112 112" aria-hidden="true"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9af3c3"/><stop offset="1" stop-color="#2aa866"/></linearGradient></defs><circle cx="56" cy="56" r="${r}" stroke="rgba(255,255,255,.08)" stroke-width="12" fill="none"/><circle cx="56" cy="56" r="${r}" opacity="${p>0?1:0}" stroke="url(#rg)" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-Math.min(1,p))).toFixed(1)}" transform="rotate(-90 56 56)"/></svg>`}
 const task=(done,title,sub,right='')=>`<div class="task"><div class="d ${done?'done':'todo'}">${done?ic('check'):''}</div><div class="sp"><b>${title}</b><div class="mute">${sub}</div></div>${right}</div>`;
+function liftForm(){
+ const lv=lvl();
+ return `<div class="seg s4" style="margin-top:12px">${Object.entries(LEN).map(([k,L])=>`<button data-act="energy" data-v="${k}" aria-pressed="${lv===k}">${L.label}<small>${L.min} min</small></button>`).join('')}</div><button class="btn w" data-act="start" style="margin-top:12px">Start ${LEN[lv].min}-minute session</button>`;
+}
 function cardioForm(){
- const d=S.cd||(S.cd={type:null,min:60,laps:10,feel:'Okay'});
+ const d=S.cd||(S.cd={type:isLift(today)&&!S.done[TK]?'lift':null,min:60,laps:10,feel:'Okay'});
  const seg=(f,opts,lab=o=>o)=>`<div class="seg${opts.length>3?' s4':''}">${opts.map(o=>`<button data-act="cdset" data-f="${f}" data-v="${o}" aria-pressed="${String(d[f])===String(o)}">${lab(o)}</button>`).join('')}</div>`;
- let h=`<div class="form"><div class="flabel">What did you do?</div>${seg('type',['badminton','swim','rest'],o=>({badminton:'Badminton',swim:'Swim',rest:'Rested'})[o])}`;
+ const names={lift:'Lift',badminton:'Badminton',swim:'Swim',rest:'Rest'},types=Object.keys(names).filter(t=>t!=='lift'||!S.done[TK]);
+ let h=`<div class="form">${seg('type',types,o=>names[o]).replace('seg s4','seg s2')}`;
+ if(d.type==='lift')return h+liftForm()+'</div>';
  if(d.type&&d.type!=='rest'){
   h+=`<div class="flabel">How long, minutes</div>${seg('min',[30,45,60,90])}`;
   if(d.type==='swim')h+=`<div class="row" style="margin-top:16px"><span class="sp">Laps</span><button class="step" data-act="lapdec" aria-label="Fewer laps">${ic('minus')}</button><span class="reps num" style="min-width:44px">${d.laps}</span><button class="step" data-act="lapinc" aria-label="More laps">${ic('plus')}</button></div>`;
@@ -481,21 +506,14 @@ function cardioForm(){
  return h+`<button class="btn w" data-act="csave" style="margin-top:16px" ${d.type?'':'disabled'}>${d.type?'Save':'Pick one to save'}</button></div>`;
 }
 function cardioSummary(c){return c.type==='rest'?'Rested today':c.type==='swim'?`Swim · ${c.min} min · ${c.laps} laps`:`Badminton · ${c.min} min · ${c.feel}`}
-// A lifting day missed in the last 2 days, unless catching up would land right before the next session
-function missedLift(){
- if(sick(TK)||isLift(today)||S.done[TK]||S.settings.lift.includes(addDays(today,1).getDay()))return null;
- const began=[...Object.keys(S.done),...Object.keys(S.food),...S.weights.map(x=>x.d)].sort()[0];
- for(const n of [-1,-2]){const d=addDays(today,n),k=key(d);if(S.done[k])return null;if(sick(k))continue;if(S.settings.lift.includes(d.getDay()))return began<=k?d:null}
- return null;
-}
 let looked=false;
 const TOOLS=()=>`<div class="tools">${sick(TK)?'':`<button class="pill" data-act="sick">${ic('sick')}I'm sick</button>`}<button class="icon-btn" data-act="settings" aria-label="Plan settings">${ic('gear')}</button></div>`;
 const look=t=>looked?'<span></span>':`<div class="look">${t}</div>`;
 const LOOK={gym:'Tap him for a faster rep. Drag to look around',pool:'Tap the water to splash. Drag to look around',court:'Tap for a faster rally. Drag to look around',bed:'Drag to look around'};
 function place(){
  if(S.tab==='food')return 'table';if(S.tab==='progress')return 'stairs';if(sick(TK))return 'bed';if(S.tab==='train')return 'gym';
- const C={badminton:'court',swim:'pool',rest:'bed'},dow=today.getDay(),open=!S.cardio[TK]&&(S.settings.cardio.includes(dow)||S.showCardio===TK);
- if(S.cardio[TK])return C[S.cardio[TK].type];if(open&&S.cd?.type)return C[S.cd.type];if(isLift(today)||missedLift())return 'gym';if(S.settings.cardio.includes(dow))return dow%2?'court':'pool';return 'bed';
+ const C={lift:'gym',badminton:'court',swim:'pool',rest:'bed'},dow=today.getDay(),open=!S.cardio[TK]&&(S.settings.cardio.includes(dow)||S.showCardio===TK);
+ if(S.cardio[TK])return C[S.cardio[TK].type];if(open&&S.cd?.type)return C[S.cd.type];if(isLift(today))return 'gym';if(S.settings.cardio.includes(dow))return dow%2?'court':'pool';return 'bed';
 }
 let exAt=null;
 function exNow(){const s=sess(),ids=Object.keys(s.sets),open=ids.filter(i=>s.sets[i].some(x=>!x.done));return exAt&&ids.includes(exAt)&&(open.includes(exAt)||!open.length)?exAt:open[0]||ids[0]}
@@ -510,7 +528,7 @@ function stage(){
 // Tonight's come from what is still open. Later nights assume nothing is logged, because opening the app rewrites them
 const LN=native?.LocalNotifications,PIDS=[0,1,2,3,4,5,6].map(n=>800+n),PTEST=899;let pushOff=false,pushT=null,pushQ=Promise.resolve();
 function reminder(n=0){
- const d=addDays(today,n),k=key(d),lift=isLift(d)&&!S.done[k];
+ const d=addDays(today,n),k=key(d),lift=isLift(d)&&!S.done[k]&&!S.cardio[k];
  if(sick(k))return {title:'How are you feeling?',body:'No workout tonight. Drink some water and get to bed early.',type:'sick'};
  if(n===1&&sick(TK))return {title:'How are you feeling?',body:'You were sick yesterday. Rest again if you need to, or start with the short session.',type:'sick'};
  const b=[],noW=!S.weights.some(x=>x.d===k),gap=n?0:target()-total();
@@ -518,7 +536,7 @@ function reminder(n=0){
  if(noW)b.push(lift?'You haven\'t logged your weight today either.':n?'Your weight and food are still empty today.':'Weigh in tomorrow after waking, or log this morning\'s number now.');
  if(gap>300)b.push(`You're about ${gap.toLocaleString()} kcal short, so grab something before bed.`);
  if(!b.length)return null;
- return {title:lift?'Up for a workout tonight?':noW?'You haven\'t logged your weight':'Still room for a snack',body:b.join(' '),type:lift?'lift':noW?'weigh':'food'};
+ return {title:lift?(moved(d)?`${long(addDays(d,-1))}'s session moved to today`:'Up for a workout?'):noW?'You haven\'t logged your weight':'Still room for a snack',body:b.join(' '),type:lift?'lift':noW?'weigh':'food'};
 }
 // Exact alarms make the plugin open an Android settings page on every schedule call, so accept a few minutes' delay
 const note=(id,r,at,k)=>({id,title:r.title,body:r.body,largeBody:r.body,channelId:'evening',smallIcon:'ic_stat_fit',iconColor:'#2DB06B',actionTypeId:r.type,isExactNotification:false,...(at&&{schedule:{at,allowWhileIdle:true}}),extra:{day:k}});
@@ -578,38 +596,39 @@ function vToday(){
  let h=`<header class="room" data-scene><div class="top"><div><div class="eyebrow">${DAYS[dow]}, ${today.getDate()} ${MON[today.getMonth()]}</div><h1>${sick(TK)?'Sick day':'Today'}</h1></div>${TOOLS()}</div>${look(LOOK[pl])}</header>`;
  if(back()&&S.asked!==TK)h+=`<section class="card note"><h2>Feeling better?</h2><p class="sub">You had a sick day. If you're back, your next session will be the short 5-minute one.</p><div class="row" style="margin-top:16px"><button class="btn sp" data-act="backyes">Yes, I'm back</button><button class="btn q sp" data-act="still">Still sick</button></div></section>`;
  if(st.ramadan)h+=`<div class="card note"><h2>Ramadan mode</h2><p class="sub">This month the goal is to hold your weight. Keep sessions to 10 minutes after tarawih and take your add-on at sahur.</p></div>`;
- if(sick(TK))h+=vSick();else h+=`<section class="card hero"><div class="row"><div class="sp"><div class="eyebrow">Eaten today</div><div class="huge num">${t.toLocaleString()}<span> kcal</span></div><div class="mute num">${gap>0?`${gap.toLocaleString()} left of ${tg.toLocaleString()}`:`Target of ${tg.toLocaleString()} reached`}${tg>2400?' · cardio day':''}</div></div>${ring(t/tg)}</div>
+ if(sick(TK))h+=vSick();else h+=`<section class="card hero"><div class="row"><div class="sp"><div class="eyebrow">Eaten today</div><div class="huge num">${t.toLocaleString()}<span> kcal</span></div><div class="mute num">${gap>0?`${gap.toLocaleString()} left of ${tg.toLocaleString()}`:`Target of ${tg.toLocaleString()} reached`}${active(TK)?' · cardio day':''}</div></div>${ring(t/tg)}</div>
  <div class="flabel">Quick add</div><div class="opts">${quick.map(x=>`<button data-act="addon" data-id="${x.id}" aria-pressed="${f.addons.includes(x.id)}">${f.addons.includes(x.id)?ic('check'):''}${esc(x.name)}<span class="k num">+${x.kcal}</span></button>`).join('')}<button data-act="tab" data-t="food">More food</button></div></section>`;
+ const up=raise();
+ if(up)h+=`<section class="card note"><h2>Ready for ${up.toLocaleString()} kcal?</h2><p class="sub">You hit your target on at least 5 of the last 7 days. That's 100 more a day.</p><div class="row" style="margin-top:16px"><button class="btn sp" data-act="kcalup">Raise it</button><button class="btn q sp" data-act="kcalkeep">Not yet</button></div></section>`;
  const wt=S.weights.find(x=>x.d===TK);
  let tk=wt?task(true,'Weighed in',`${wt.kg.toFixed(1)} kg this morning`)
   :task(false,'Weigh in','Right after waking and the toilet, before eating')+`<div class="wlog in"><input id="wkg" type="number" inputmode="decimal" step="0.1" min="30" max="120" placeholder="Weight, kg" aria-label="This morning's weight in kg"><button class="btn q" data-act="saveW">Log</button></div>`;
- if(lift){
-  if(S.done[TK])tk+=task(true,'Session done',`${S.done[TK]} hard sets logged`);
-  else{const lv=lvl();
-   tk+=task(false,'Tonight\'s session',back()?'First one back, so it starts short':'How\'s your energy after the commute?')+`<div class="in"><div class="seg">${Object.entries(LEN).map(([k,L])=>`<button data-act="energy" data-v="${k}" aria-pressed="${lv===k}">${L.label}<small>${L.min} min</small></button>`).join('')}</div><button class="btn w" data-act="start" style="margin-top:12px">Start ${LEN[lv].min}-minute session</button></div>`}
- }else if(missedLift()){
-  tk+=task(false,`Catch up on ${DAYS[missedLift().getDay()]}`,'You missed that session. A short one today keeps the week on track')+`<div class="in"><button class="btn w" data-act="catchup">Start 10-minute session</button></div>`;
- }else if(!cardioDay){
-  const next=[1,2,3,4,5,6,7].map(n=>addDays(today,n)).find(d=>st.lift.includes(d.getDay()));
+ // One activity a day. Badminton and swimming only come up on the days picked for them
+ const c=S.cardio[TK],mv=moved(today),from=mv?`${long(addDays(today,-1))}'s session moved here`:'';
+ if(S.done[TK])tk+=task(true,'Session done',`${S.done[TK]} hard sets logged`);
+ if(c)tk+=task(true,c.type==='rest'?'Rest logged':'Cardio logged',cardioSummary(c)+(!S.done[TK]&&moved(addDays(today,1))?`. Lifting moves to ${long(addDays(today,1))}`:''),`<button class="btn q sm" data-act="cedit">Edit</button>`);
+ else if(S.showCardio===TK||cardioDay&&!S.done[TK])tk+=task(false,S.done[TK]?'Cardio':'What are you doing today?',S.done[TK]?'Badminton or a swim adds 300 kcal to today\'s target':from||(lift?(moved(addDays(today,1))?`Lifting is planned, but it can move to ${long(addDays(today,1))}`:'Lifting is planned'):'Your lifting is on track, so take your pick'))+`<div class="in">${cardioForm()}</div>`;
+ else if(cardioDay)tk+=`<button class="linkrow" data-act="showc">${ic('plus')}Log badminton or a swim</button>`;
+ else if(lift&&!S.done[TK])tk+=task(false,'Tonight\'s session',back()?'First one back, so it starts short':from||'How\'s your energy after the commute?')+`<div class="in">${liftForm()}</div>`;
+ else if(!S.done[TK]){
+  const next=[1,2,3,4,5,6,7].map(n=>addDays(today,n)).find(liftDay);
   tk+=`<div class="task"><div class="d rest"></div><div class="sp"><b>Rest day</b><div class="mute">Muscle grows today${next?`. Next session ${DAYS[next.getDay()]}`:''}</div></div><button class="btn q sm" data-act="anyway">Train anyway</button></div>`;
  }
- const c=S.cardio[TK];
- if(c)tk+=task(true,c.type==='rest'?'Rest logged':'Cardio logged',cardioSummary(c),`<button class="btn q sm" data-act="cedit">Edit</button>`);
- else if(cardioDay||S.showCardio===TK)tk+=task(false,'Cardio','Badminton or a swim adds 300 kcal to today\'s target')+`<div class="in">${cardioForm()}</div>`;
- else tk+=`<button class="linkrow" data-act="showc">${ic('plus')}Log badminton or a swim</button>`;
- if(!sick(TK))h+=`<section class="card"><h2>Tonight</h2>${tk}</section>`;
+ if(!sick(TK))h+=`<section class="card"><h2>${weekend()?'Your day':'Tonight'}</h2>${tk}</section>`;
  const s0=sow();let lifts=0,done=0;
- const cells=DAYS.map((dn,i)=>{const d=addDays(s0,i),k=key(d),L=isLift(d),past=k<TK;let cl='rest',inner='';
-  if(st.lift.includes(i)&&(!sick(k)||S.done[k]))lifts++;
+ const cells=[0,1,2,3,4,5,6].map(i=>{const d=addDays(s0,i),k=key(d),n=addDays(d,1),dn=DAYS[d.getDay()],past=k<TK;let cl='rest',inner='';
+  // A session moved to its backup day shows there, so it only reads as missed once both days have passed
+  const L=liftDay(d)?!past||key(n)<TK&&!S.done[key(n)]:moved(d)&&(k===TK||S.cardio[key(addDays(d,-1))]&&k>TK)||S.forceLift===k;
+  if(liftDay(d)&&(!sick(k)||S.done[k]))lifts++;
   if(S.done[k]){cl='done';inner=ic('check');done++}
   else if(sick(k)){cl='sick';inner=ic('bed')}
   else if(active(k)){cl='cdone';inner=ic('wave')}
   else if(L)cl=past?'miss':'plan';
-  else if(st.cardio.includes(i))cl='cplan';
+  else if(!past&&st.cardio.includes(d.getDay()))cl='cplan';
   return `<div class="${k===TK?'now':''}"><span>${dn[0]}</span><div class="d ${cl}" aria-label="${dn}: ${cl}">${inner}</div></div>`}).join('');
  h+=`<section class="card"><div class="row"><h2 class="sp">This week</h2><span class="mute num">${done} of ${lifts} sessions</span></div><div class="wk">${cells}</div>
  <button class="wrow" data-act="tab" data-t="progress"><span class="sp">Weight, 7-day average</span>${cur==null?'<span class="mute">No weigh-ins yet</span>':`<b class="num">${cur.toFixed(1)} kg</b><span class="tag num">${toGo.toFixed(1)} to go</span>`}</button>
- <div class="mute" style="margin-top:8px">${sick(TK)?'Sick days are left out of your week.':"A missed day won't break your habit."}</div></section>`;
+ <div class="mute" style="margin-top:8px">${sick(TK)?'Sick days are left out of your week.':'Miss a session and it moves to the next day.'}</div></section>`;
  return h;
 }
 
@@ -617,15 +636,15 @@ function vTrain(){
  const lv=lvl(),L=LEN[lv],s=sess(),any=Object.values(s.sets).flat().some(x=>x.done);
  if(sick(TK))return `<header class="room" data-scene><div class="top"><div><div class="eyebrow">Paused</div><h1>Train</h1></div>${TOOLS()}</div><span></span></header><section class="card"><h2>No training while you're sick</h2><p class="sub">Your weights and reps are saved for when you're back. The first session will be the short one.</p><button class="btn w" data-act="better" style="margin-top:16px">I feel better</button></section>`;
  const all=Object.values(s.sets).flat(),hit=all.filter(x=>x.done).length,en=EX.find(x=>x.id===exNow());
- let h=`<header class="room pin" data-scene><div class="top"><div><div class="eyebrow">Full body · about ${L.min} min</div><h1>Train</h1></div>${TOOLS()}</div><div class="hud"><b>${hit===all.length?'All sets done':en.name}</b><span class="num">${hit} of ${all.length} sets</span></div></header>
- <p class="sub" style="margin:0 0 16px">The same exercises every session, so you can beat last time. Tired drops to 3 exercises, good adds 2 more.</p>
- <div class="seg" style="margin-bottom:12px">${Object.entries(LEN).map(([k,X])=>`<button data-act="energy" data-v="${k}" aria-pressed="${lv===k}">${X.label}<small>${X.min} min</small></button>`).join('')}</div>`;
+ let h=`<header class="room pin" data-scene><div class="top"><div><div class="eyebrow">Full body · ${L.min} min</div><h1>Train</h1></div>${TOOLS()}</div><div class="hud"><b>${hit===all.length?'All sets done':en.name}</b><span class="num">${hit} of ${all.length} sets</span></div></header>
+ <p class="sub" style="margin:0 0 16px">The same exercises every session, so you can beat last time. Tired is the shortest. Full does 3 sets of everything.</p>
+ <div class="seg s4" style="margin-bottom:12px">${Object.entries(LEN).map(([k,X])=>`<button data-act="energy" data-v="${k}" aria-pressed="${lv===k}">${X.label}<small>${X.min} min</small></button>`).join('')}</div>`;
  if(S.done[TK])h+=`<div class="card note"><h2>Done for today</h2><p class="sub">${S.done[TK]} hard sets logged. You can still add more below.</p></div>`;
  for(const id of L.ex){
   const e=EX.find(x=>x.id===id),st=S.ex[id],sets=s.sets[id],ready=st.last.length>0&&st.last.every(r=>r>=12);
   h+=`<div class="card ex"><button class="exhead" data-act="howto" data-ex="${id}" aria-label="How to do ${e.name}"><svg class="tfig" viewBox="0 0 200 190" aria-hidden="true">${fig(id,1,true)}</svg><span class="sp"><h2>${e.name}</h2><span class="mute num">${e.m} · ${st.kg} kg each · ${st.last.length?'last '+st.last.join(', '):'first time'}</span><span class="how">How to do it</span></span></button>
   <div class="row kgrow"><span class="sp">Weight per dumbbell</span><button class="step" data-act="kgdec" data-ex="${id}" aria-label="Lighter ${e.name}">${ic('minus')}</button><span class="reps num">${st.kg} kg</span><button class="step" data-act="kginc" data-ex="${id}" aria-label="Heavier ${e.name}">${ic('plus')}</button></div>
-  ${ready?`<div class="hint">You hit 12 on every set. Try ${st.kg+1} kg today.</div>`:st.last.length&&Math.max(...st.last)<8&&st.kg>2?`<div class="hint">Under 8 reps last time. Try ${Math.max(1,st.kg-2)} kg today.</div>`:''}
+  ${ready?`<div class="hint">${!maxed(st)?`You hit 12 on every set. Try ${st.kg+1} kg today.`:Math.min(...st.last)>=25?'25 reps on every set. Take 3 seconds to lower each one.':'This is your heaviest dumbbell, so add reps today.'}</div>`:st.last.length&&Math.max(...st.last)<8&&st.kg>2?`<div class="hint">Under 8 reps last time. Try ${Math.max(1,st.kg-2)} kg today.</div>`:''}
   <div style="margin-top:8px">${sets.map((x,i)=>{const beat=st.last.length&&x.r>(st.last[i]??st.last[0]);return `<div class="set ${x.done?'ok':''}">
    <span class="mute">Set ${i+1}</span><span></span>
    <button class="step" data-act="dec" data-ex="${id}" data-i="${i}" aria-label="Fewer reps">${ic('minus')}</button>
@@ -636,8 +655,8 @@ function vTrain(){
  }
  if(isLate())h+=`<div class="card"><h2>Save this session to</h2><div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px">${[true,false].map(y=>`<button data-act="late" data-v="${y}" aria-pressed="${lateYday===y}">${DAYS[addDays(today,y?-1:0).getDay()]}<small>${y?'Last night':'Today'}</small></button>`).join('')}</div></div>`;
  h+=`<button class="btn w" data-act="finish" ${any?'':'disabled'}>${any?'Finish session':'Tick a set to finish'}</button><div class="gap"></div>`;
- h+=`<div class="card"><h2>Hard sets this week</h2><p class="sub">Aim for about 10 per muscle. Sets close to failure are the ones that count.</p><div class="gap"></div>
- ${Object.entries(weekSets()).map(([m,n])=>`<div class="mus"><span>${m}</span><div class="bar"><i style="width:${Math.min(100,n*10)}%"></i></div><span class="num mute" style="text-align:right">${n} / 10</span></div>`).join('')}</div>`;
+ h+=`<div class="card"><h2>Hard sets this week</h2><p class="sub">Two sessions give about 5 per muscle, a good start. Sets close to failure are the ones that count.</p><div class="gap"></div>
+ ${Object.entries(weekSets()).map(([m,n])=>`<div class="mus"><span>${m}</span><div class="bar"><i style="width:${Math.min(100,n*20)}%"></i></div><span class="num mute" style="text-align:right">${n} / 5</span></div>`).join('')}</div>`;
  return h;
 }
 
@@ -745,11 +764,12 @@ function renderSheet(){
  }else{
   const chips=(act,arr)=>`<div class="chips">${DAYS.map((d,i)=>`<button data-act="${act}" data-d="${i}" aria-pressed="${arr.includes(i)}" aria-label="${d}">${d[0]}${d[1]}</button>`).join('')}</div>`;
   b.innerHTML=`<div class="row"><h2 class="sp">Plan</h2><button class="btn q" data-act="close">Done</button></div><div class="gap"></div>
-  <div class="eyebrow">Lifting days</div>${chips('lift',st.lift)}
+  <div class="eyebrow">Lifting days</div><div class="mute">If you miss one, it moves to the next day.</div>${chips('lift',st.lift)}
   <div class="eyebrow">Badminton or swim days</div>${chips('cday',st.cardio)}
   <div class="row" style="padding:12px 0;border-top:1px solid var(--line)"><div class="sp"><b style="font-weight:500">Ramadan mode</b><div class="mute">Hold weight, shorter sessions after tarawih</div></div><button class="sw" role="switch" aria-checked="${st.ramadan}" data-act="ramadan" aria-label="Ramadan mode"></button></div>
   <div class="row" style="padding:12px 0;border-top:1px solid var(--line)"><div class="sp"><b style="font-weight:500">Target weight</b><div class="mute">Healthy BMI for your height</div></div><span class="num">${st.target} kg</span></div>
-  <div class="row" style="padding:12px 0;border-top:1px solid var(--line)"><div class="sp"><b style="font-weight:500">Daily calories</b><div class="mute">Plus 300 on cardio days. Goes up if your weight stalls.</div></div><span class="num">2,400</span></div>
+  <div class="row" style="padding:12px 0;border-top:1px solid var(--line)"><div class="sp"><b style="font-weight:500">Daily calories</b><div class="mute">Plus 300 on cardio days. FitnessHub offers 100 more once you're hitting it.</div></div><span class="num">${st.kcal.toLocaleString()}</span></div>
+  <div class="setrow"><div class="sp"><b>Heaviest dumbbell</b><div class="mute">With all your plates on. After this, you add reps</div></div><button class="step" data-act="maxdown" aria-label="Lighter limit">${ic('minus')}</button><span class="num">${st.maxKg} kg</span><button class="step" data-act="maxup" aria-label="Heavier limit">${ic('plus')}</button></div>
   ${LN?`<div class="setrow"><div class="sp"><b>Evening reminder</b><div class="mute">Asks about your workout, weight and food. Quiet if all is done</div></div><button class="sw" role="switch" aria-checked="${st.remind}" data-act="remind" aria-label="Evening reminder"></button></div>
   ${st.remind?`<div class="setrow"><b class="sp">Time</b><input type="time" id="rat" value="${st.remindAt}" aria-label="Reminder time"></div><button class="btn q w" data-act="${pushOff?'pushallow':'pushtest'}" style="margin-bottom:12px">${ic('bell')}${pushOff?'Allow notifications':'Send me a test'}</button>`:''}`:''}
   <div style="padding:16px 0 0;border-top:1px solid var(--line)"><b style="font-weight:500">Backup</b><div class="mute">Your history lives on this device only. Save a backup now and then, and to move to another phone.</div>
@@ -775,7 +795,7 @@ function finish(){
   const m=EX.find(x=>x.id===id).m;const g=S.log[day]||(S.log[day]={m:{},x:[]});g.m[m]=(g.m[m]||0)+d.length;g.x.push({id,kg:S.ex[id].kg,r:d.map(x=>x.r)});
   const last=S.ex[id].last;S.ex[id].last=sets.map((x,j)=>x.done?x.r:(last[j]??x.r));
  }
- S.done[day]=(S.done[day]||0)+n;S.session=null;stopRest();S.tab='today';scrollTo(0,0);toast(`Saved to ${DAYS[new Date(day+'T12:00:00').getDay()]}, ${n} hard ${n===1?'set':'sets'}`);
+ S.done[day]=(S.done[day]||0)+n;S.session=null;S.cd=null;stopRest();S.tab='today';scrollTo(0,0);toast(`Saved to ${DAYS[new Date(day+'T12:00:00').getDay()]}, ${n} hard ${n===1?'set':'sets'}`);
 }
 function saveW(){
  const v=parseFloat($('#wkg').value);if(!(v>=30&&v<=120)){toast('Enter your weight in kg');return}
@@ -801,8 +821,10 @@ document.addEventListener('click',e=>{
   case 'energy':S.energy=b.dataset.v;break;
   case 'start':S.energy=lvl();S.tab='train';scrollTo(0,0);break;
   case 'anyway':S.forceLift=TK;break;
-  case 'catchup':S.forceLift=TK;S.energy='mid';S.tab='train';scrollTo(0,0);break;
-  case 'cdset':{const f=b.dataset.f,v=b.dataset.v;S.cd=S.cd||{min:60,laps:10,feel:'Okay'};S.cd[f]=f==='min'?+v:v;break}
+  case 'kcalup':S.settings.kcal+=100;S.settings.kcalAt=TK;toast(`Target is now ${S.settings.kcal.toLocaleString()} kcal`);break;
+  case 'kcalkeep':S.settings.kcalAt=TK;break;
+  case 'maxup':case 'maxdown':S.settings.maxKg=Math.max(1,Math.min(30,S.settings.maxKg+(a==='maxup'?1:-1)));renderSheet();break;
+  case 'cdset':{const f=b.dataset.f,v=b.dataset.v;S.cd[f]=f==='min'?+v:v;break}
   case 'lapinc':case 'lapdec':S.cd.laps=Math.max(0,S.cd.laps+(a==='lapinc'?1:-1));break;
   case 'csave':{const d=S.cd;if(!d?.type)return;S.cardio[TK]=d.type==='rest'?{type:'rest'}:d.type==='swim'?{type:'swim',min:d.min,laps:d.laps}:{type:'badminton',min:d.min,feel:d.feel};S.cd=null;toast('Cardio saved');scrollTo({top:0,behavior:'smooth'});break}
   case 'cedit':S.cd={min:60,laps:10,feel:'Okay',...S.cardio[TK]};delete S.cardio[TK];S.showCardio=TK;break;
@@ -821,8 +843,7 @@ document.addEventListener('click',e=>{
   case 'pick':S.addon=b.dataset.id;closeSheet();break;
   case 'change':openSheet('pick');return;
   case 'settings':openSheet('settings');return;
-  case 'lift':case 'cday':{const mine=S.settings[a==='lift'?'lift':'cardio'],other=S.settings[a==='lift'?'cardio':'lift'],d=+b.dataset.d,k=mine.indexOf(d);
-   if(k<0){mine.push(d);const j=other.indexOf(d);if(j>=0)other.splice(j,1)}else mine.splice(k,1);renderSheet();break}
+  case 'lift':case 'cday':{const l=S.settings[a==='lift'?'lift':'cardio'],d=+b.dataset.d,k=l.indexOf(d);k<0?l.push(d):l.splice(k,1);S.cd=null;renderSheet();break}
   case 'ramadan':S.settings.ramadan=!S.settings.ramadan;renderSheet();break;
   case 'hist':histAll=!histAll;break;
   case 'bfile':{
@@ -838,7 +859,7 @@ document.addEventListener('click',e=>{
   case 'kgdec':case 'kginc':{const st=S.ex[ex],k=Math.max(1,Math.min(30,st.kg+(a==='kginc'?1:-1)));if(k===st.kg)break;
    // Reps only compare at the same weight, so remember the last reps for each one
    st.by=st.by||{};st.by[st.kg]=st.last;st.kg=k;st.last=st.by[k]||[];
-   sess().sets[ex].forEach((x,j)=>{if(!x.done){const l=st.last[j]??st.last[0];x.r=l==null?8:Math.max(l,Math.min(12,l+1))}});break}
+   sess().sets[ex].forEach((x,j)=>{if(!x.done)x.r=nextR(st,j)});break}
   case 'howto':howId=ex;exAt=ex;stage();openSheet('howto');animate(ex);return;
   case 'newfood':nf={name:'',kcal:'',m:b.dataset.m||mealNow()};openSheet('food');return;
   case 'aisave':{const x=aiRes.items[i];nf={name:x.name,kcal:String(x.kcal),m:mealNow()};openSheet('food');return}
