@@ -1,5 +1,5 @@
 """Checks the weekly plan, old data, calorie steps and rep targets. Run: python3 tests/plan.py (needs playwright and Chrome)"""
-import json, os, sys, threading, functools, http.server
+import datetime, json, os, re, sys, threading, functools, http.server
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1] if len(sys.argv) > 1 else None
@@ -14,19 +14,22 @@ def state(**k):
              settings=dict(lift=[3, 6], cardio=[0, 6], kcal=2200, kcalAt='', maxKg=9, target=49.5, remind=True, remindAt='20:30'))
     s.update(k); return s
 errors = []
+PAGE = open(f'{ROOT}/index.html', encoding='utf-8').read()
 with sync_playwright() as p:
     b = p.chromium.launch(channel='chrome', args=['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'])
-    def open_(day, s, shot=None):
+    def open_(day, s, shot=None, at='19:45'):
         for c in b.contexts: c.close()
         c = b.new_context(viewport={'width': 360, 'height': 800}, device_scale_factor=2, timezone_id='Asia/Kuala_Lumpur')
         pg = c.new_page(); pg.on('pageerror', lambda e: errors.append(str(e)))
+        pg.route('**/index.html', lambda r: r.fulfill(content_type='text/html', body=PAGE.replace('function finish(){', 'window.T=c=>eval(c);function finish(){')))  # lets the checks look inside the app
         if not SHOTS: pg.route('**/world.js', lambda r: r.abort())  # the 3D rooms are slow without a graphics card
-        pg.clock.set_fixed_time(f'{day}T19:45:00+08:00')
+        pg.clock.set_fixed_time(f'{day}T{at}:00+08:00')
         if s: pg.add_init_script(f"if(!localStorage.getItem('naik-v1'))localStorage.setItem('naik-v1',{json.dumps(json.dumps(s))})")
         pg.goto(URL); pg.wait_for_selector('#view .card')
         assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'page scrolls sideways'
         if shot and SHOTS: pg.wait_for_timeout(1500); pg.screenshot(path=f'{SHOTS}/{shot}.png', full_page=True)
         return pg
+    ask = lambda pg, code: pg.evaluate('c=>T(c)', code)
     text = lambda pg: pg.inner_text('#view')
     saved = lambda pg: json.loads(pg.evaluate("localStorage.getItem('naik-v1')"))
     week = lambda pg: pg.eval_on_selector_all('.wk .d', "e=>e.map(x=>x.getAttribute('aria-label'))")
@@ -79,6 +82,30 @@ with sync_playwright() as p:
     def heavy(step):
         s = state(food=food(8, 2400), weights=[{'d': f'2027-01-{d:02}', 'kg': 42.3 + d * step} for d in range(4, 18)]); s['settings']['kcal'] = 2400; return text(open_('2027-01-18', s))
     assert 'Ready for 2,500' in heavy(0) and 'Ready for' not in heavy(.06)
+
+    # The day ends at 4am: a late session, food and weight go to the evening before, across month and year ends too
+    pg = open_('2027-01-07', state(day='2027-01-06', food={'2027-01-06': {'meals': {'b': ['oats']}, 'addons': []}}), at='02:19')
+    assert 'Wed, 6 Jan' in pg.inner_text('.room .eyebrow') or 'WED, 6 JAN' in pg.inner_text('.room .eyebrow')
+    assert ask(pg, 'mealNow()') == 'd' and ask(pg, 'total()') > 0
+    pg.fill('#wkg', '43'); pg.press('#wkg', 'Enter'); pg.locator('[data-act=addon]').first.click()
+    pg.click('[data-act=start]'); assert 'Save this session to' not in text(pg)
+    pg.locator('[data-act=set]').first.click(); pg.click('[data-act=finish]'); s = saved(pg)
+    assert s['done'] == {'2027-01-06': 1} and s['weights'][-1]['d'] == '2027-01-06' and list(s['food']) == ['2027-01-06'] and s['food']['2027-01-06']['addons'], s
+    def tick(t): pg.clock.set_fixed_time(f'2027-01-07T{t}:00+08:00'); ask(pg, 'wake()'); return ask(pg, 'TK')
+    assert tick('03:59') == '2027-01-06' and tick('04:00') == '2027-01-07' and ask(pg, 'total()') == 0
+    assert ask(open_('2027-01-01', state(), at='00:30'), 'TK') == '2026-12-31'
+    # A session still open at 4am gets one more hour, then a clean day opens
+    pg = open_('2027-01-07', state(day='2027-01-06'), at='03:50'); pg.click('[data-act=start]'); pg.locator('[data-act=set]').first.click()
+    assert tick('04:30') == '2027-01-06' and tick('05:00') == '2027-01-07'
+    # Reminders ring on the right night, and one set after midnight belongs to the evening before
+    def rings(t, now, day='2027-01-07'):
+        s = state(day='2027-01-06'); s['settings']['remindAt'] = t; pg = open_(day, s, at=now)
+        return ask(pg, CODE)[0]
+    CODE = re.search(r" for\(const id of PIDS\).*", PAGE).group(0)
+    CODE = "(()=>{const [H,M]=S.settings.remindAt.split(':').map(Number),out=[];" + CODE + "return out.map(x=>[x.schedule.at.getTime(),x.extra.day])})()"
+    ms = lambda t: int(datetime.datetime.fromisoformat(t + ':00+08:00').timestamp() * 1000)
+    assert rings('20:30', '02:00') == [ms('2027-01-07T20:30'), '2027-01-07']
+    assert rings('00:30', '00:10') == [ms('2027-01-07T00:30'), '2027-01-06']
 
     # Settings
     pg = open_('2027-01-06', state()); pg.click('[data-act=settings]'); pg.click('[data-act=maxup]'); assert saved(pg)['settings']['maxKg'] == 10

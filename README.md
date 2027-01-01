@@ -18,6 +18,7 @@
 
 - Today shows calories eaten against a target, one-tap foods, the morning weigh-in and tonight's session.
 - The plan is two lifting days a week, Wednesday and Saturday. Miss one and it moves to the next day. It only shows as missed once both days have passed.
+- A day ends at 4am, so food, weight or a workout logged after midnight still counts for the evening before.
 - Today shows one activity at a time. On weekends it asks if you're lifting, playing badminton, swimming or resting.
 - Train has home dumbbell sessions of 5, 10, 20 or 40 minutes, and shows the reps to beat from last time. Once you reach the heaviest dumbbell your plates allow, it adds reps instead of weight. Each exercise has a small moving figure that shows the form.
 - Food lets you tap what you ate. You can also type it or take a photo and get a calorie estimate, using your own free Gemini key.
